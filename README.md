@@ -1,2 +1,257 @@
 # DotnetAppBase
-.NETアプリを作成するための基盤作成
+
+.NET Framework 4.8 / .NET 10 を対象とした業務アプリケーション開発用プロジェクトテンプレート。
+
+> Status: 設計・初期開発段階。本READMEは目標構成を定義するものであり、実装済み機能を示すものではありません。
+
+## 1. 目的
+
+GUIとCLIから共通のビジネスロジックを利用できる開発基盤を提供する。
+新規アプリケーションの開発時に、プロジェクト構成、設定、ログ、DI、テスト等を毎回ゼロから設計する負担を減らす。
+
+- GUIによる手動操作とCLIによる自動実行を両立する。
+- ビジネスロジックをUI技術やデータアクセス技術から分離する。
+- 外部システムが利用できない環境でもFake実装で開発・テストできるようにする。
+- 改修しやすく、他の開発者が理解しやすいコードを目指す。
+- バッチ処理、PowerShell、AIエージェント等からの自動実行を可能にする。
+
+## 2. 対象環境
+
+| 項目 | .NET Framework 4.8 | .NET 10 |
+| --- | --- | --- |
+| TFM (Core / CLI) | net48 | net10.0 |
+| GUI (初期候補) | WPF (net48) | WPF (net10.0-windows) |
+| CLI | Windows | Windowsを初期対象とし、非Windows対応を妨げない |
+| DBアクセス (必要時) | EF6 / ADO.NET | EF Core / ADO.NET |
+| DI | コンストラクタ注入、対応DIライブラリ | コンストラクタ注入、Microsoft.Extensions.DependencyInjection等 |
+| 配布 | EXEおよび依存DLL | フレームワーク依存または自己完結型等 |
+
+両テンプレートは設計思想、命名規則、公開契約を可能な範囲で統一する。
+ランタイム固有の機能や依存ライブラリを無理に共通化せず、それぞれ独立してビルド・利用できる構成とする。
+GUIはWindowsを対象とする。CLIのクロスプラットフォーム対応は依存ライブラリを含め個別に検証する。
+
+## 3. 設計原則
+
+- シンプルさを優先し、必要になる前に抽象化しない。
+- 各機能はアプリケーションサービスを単位として実装する。
+- CoreはGUI、CLI、Infrastructure、DIコンテナに依存しない。
+- 外部I/Oの契約はCoreのPortsに配置し、Infrastructureで実装する。
+- GUI/CLIは入力変換と結果表示を担当し、業務ルールを持たない。
+- 依存関係の組み立てはBootstrapと各エントリーポイントに集約する。
+- 継承よりも合成とコンストラクタ注入を優先する。
+- 日本語のコメントでは処理内容だけでなく設計意図、制約、例外条件を説明する。
+- 大規模なDDD、CQRS、独自フレームワークの導入は必須としない。
+
+## 4. アーキテクチャ
+
+Ports & Adaptersの考え方を取り入れた構成とする。
+
+```mermaid
+flowchart TD
+    Automation["バッチ / PowerShell / AIエージェント"] --> CLI
+    GUI["GUI / WPF"] --> Core
+    CLI["CLI / サブコマンド"] --> Core
+    GUI --> Bootstrap
+    CLI --> Bootstrap
+    Bootstrap --> Core
+    Bootstrap --> Infra["Infrastructure"]
+    Infra --> Core
+    Infra -. 外部I/O .-> External["DB / File / API"]
+    Tests --> Core
+    Tests --> Infra
+    subgraph Core["Core"]
+        Services["Application Services"]
+        Models["Models / Request / Result"]
+        Ports["Ports / Interfaces"]
+        Services --> Models
+        Services --> Ports
+    end
+```
+
+実線はプロジェクトの参照方向（外部自動化からCLIへの矢印のみ実行経路）を示す。
+実行時にはCoreのサービスがPortを介してInfrastructureの実装を利用する。
+
+| プロジェクト | 責務 | 参照可能な内部プロジェクト |
+| --- | --- | --- |
+| Core | 業務処理、入出力モデル、外部I/Oの契約 | なし |
+| Infrastructure | DB、ファイル、外部API、ログ、Fake実装 | Core |
+| Bootstrap | 設定、DI登録、実装切替、初期化 | Core, Infrastructure |
+| CLI | 引数解析、サブコマンド、標準出力、終了コード | Core, Bootstrap |
+| GUI | 画面、ViewModel、入力・進捗・結果表示 | Core, Bootstrap |
+| Tests | 単体・結合テスト | テスト対象 |
+
+Bootstrapは共通登録処理を提供し、CLIのProgramやGUIのAppが起動と終了時のライフサイクルを管理する。
+
+## 5. リポジトリ構成（予定）
+
+```text
+DotnetAppBase/
+├── README.md
+├── .gitignore
+├── docs/
+│   ├── architecture.md
+│   ├── development-guide.md
+│   └── decisions/                  # 設計判断の記録（必要時）
+└── templates/
+    ├── net48/
+    │   ├── DotnetAppBase.sln
+    │   ├── src/
+    │   │   ├── DotnetAppBase.Core/
+    │   │   ├── DotnetAppBase.Infrastructure/
+    │   │   ├── DotnetAppBase.Bootstrap/
+    │   │   ├── DotnetAppBase.Cli/
+    │   │   └── DotnetAppBase.Gui/
+    │   ├── tests/
+    │   │   ├── DotnetAppBase.Core.Tests/
+    │   │   └── DotnetAppBase.Infrastructure.Tests/
+    │   └── README.md
+    └── net10/
+        ├── DotnetAppBase.sln
+        ├── src/
+        │   ├── DotnetAppBase.Core/
+        │   ├── DotnetAppBase.Infrastructure/
+        │   ├── DotnetAppBase.Bootstrap/
+        │   ├── DotnetAppBase.Cli/
+        │   └── DotnetAppBase.Gui/
+        ├── tests/
+        │   ├── DotnetAppBase.Core.Tests/
+        │   └── DotnetAppBase.Infrastructure.Tests/
+        └── README.md
+```
+
+各プロジェクトは必要になった段階で作成する。空のフォルダや未使用のインターフェースを先回りして作成しない。
+
+### 各プロジェクトの内部構成（両バージョン共通の目安）
+
+```text
+src/
+├── DotnetAppBase.Core/
+│   ├── Application/
+│   │   ├── Services/
+│   │   └── Contracts/              # Request / Result / 公開API
+│   ├── Models/
+│   └── Ports/
+├── DotnetAppBase.Infrastructure/
+│   ├── Adapters/
+│   │   ├── Database/
+│   │   ├── Files/
+│   │   └── Logging/
+│   └── Fakes/
+├── DotnetAppBase.Bootstrap/
+│   ├── Configuration/
+│   └── DependencyInjection/
+├── DotnetAppBase.Cli/
+│   ├── Commands/
+│   ├── Options/
+│   ├── Output/
+│   ├── application.json
+│   └── Program.cs
+└── DotnetAppBase.Gui/
+    ├── Views/
+    ├── ViewModels/
+    ├── application.json
+    └── App.xaml
+```
+
+## 6. アプリケーションサービスと契約
+
+1つのユースケースを1つのアプリケーションサービスとして扱う。
+CLIのサブコマンドやGUIの操作は同じサービスへ接続する。サービスとコマンドは原則1対1とするが、必要に応じて複数の入口から利用してよい。
+
+例：検索サービスの公開契約（設計例、未実装）。
+
+```csharp
+public interface ISearchService
+{
+    Task<SearchResult> ExecuteAsync(
+        SearchRequest request,
+        IProgress<OperationProgress> progress,
+        CancellationToken cancellationToken);
+}
+```
+
+- Request: 業務処理に必要な入力。CLI引数や画面部品を含めない。
+- Result: 業務処理の結果。画面表示や終了コードを含めない。
+- IProgress: 必要な処理に対して進捗を通知する。
+- CancellationToken: キャンセル可能な処理に対して使用する。
+- Ports: DBやファイル等の外部I/Oを抽象化する。
+
+すべてのサービスに共通基底クラスや同一のメソッドシグネチャを強制しない。
+
+## 7. CLI設計
+
+機能単位のサブコマンドを採用する。
+
+```powershell
+MyApp.exe --help
+MyApp.exe search --from 2026-12-01 --to 2026-12-02
+MyApp.exe search --format json
+MyApp.exe collect --output ./results
+```
+
+上記は将来の利用イメージであり、実装済みコマンドではない。
+
+- 引数の解析、入力チェック、Requestへの変換、結果表示を担当する。
+- 共通オプションは必要に応じて共有する。継承を必須としない。
+- 自動実行では対話入力を要求せず、終了コードで成否を通知する。
+- 対話入力や表形式の表示は任意機能とする。
+- 機械処理用のJSON出力と診断ログを混在させない。
+
+終了コードの初期案: 0=成功、1=実行失敗、2=引数・設定エラー、3=キャンセル。
+
+## 8. 共通基盤機能
+
+| 機能 | 方針 |
+| --- | --- |
+| 設定 | application.jsonを基本候補とし、起動時に読み込み・検証する |
+| DI | 本物のAdapterとFakeを起動時に切り替える |
+| ログ | 業務処理と診断情報を記録し、秘密情報は出力しない |
+| 例外 | 想定内の業務エラーと予期しない例外を区別する |
+| 進捗 | IProgress等を利用し、Coreが画面やコンソールを直接操作しない |
+| キャンセル | CancellationTokenを伝搬する |
+| テスト | Fakeを利用して外部環境なしで主要な処理を検証する |
+
+設定例（未実装）:
+
+```json
+{
+  "Adapters": {
+    "DataSource": "Fake"
+  }
+}
+```
+
+本物の接続先や認証情報は環境別設定で管理し、秘密情報をGitにコミットしない。
+設定ファイルの配置、優先順位、不正な設定値の扱いは実装時に明文化する。
+
+## 9. ライブラリ候補
+
+- CommandLineParser / Spectre.Console: CLIの引数解析・表示
+- EF6 / EF Core: データアクセスが必要な場合
+- [ApplicationLogging](https://github.com/Shota-Hamada/ApplicationLogging): ログ基盤
+- [OmniFileAccess](https://github.com/Shota-Hamada/OmniFileAccess): ファイルアクセス基盤
+
+採用は必須ではない。対象TFMとの互換性、依存関係、オフライン環境での利用可否を確認してから決定する。
+
+## 10. 開発ロードマップ
+
+- [x] 目的・アーキテクチャ・フォルダ構成の定義
+- [ ] net48の最小構成を作成（Core / CLI / Tests）
+- [ ] サンプルのApplication ServiceとFakeを実装
+- [ ] Infrastructure / Bootstrapと設定切替を追加
+- [ ] CLIのサブコマンド、ログ、終了コードを整備
+- [ ] GUIから同一サービスを呼び出す
+- [ ] net10版を作成し、公開契約と基本動作を揃える
+- [ ] 両バージョンのビルド・動作確認
+- [ ] テンプレートから新規アプリを作成する手順を整備
+- [ ] 必要に応じてdotnet new用テンプレートやAGENTS.md / Skillsを追加
+
+初期段階ではコピーして利用可能なソリューションテンプレートを目標とする。
+独自のテンプレート生成ツールや共通NuGetパッケージ化は、必要性が明確になってから検討する。
+
+## 11. 開発・運用方針
+
+コードの実装、動作確認、コミット、プッシュは原則として開発者自身が行う。
+AIは設計相談、サンプルコード、レビュー、ドキュメント整備、テスト観点の提示を支援する。
+
+機能追加時には責務、依存方向、テスト容易性を確認し、設計方針が変わった場合はREADMEや設計資料を更新する。
