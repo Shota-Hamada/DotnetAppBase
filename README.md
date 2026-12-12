@@ -20,9 +20,9 @@ GUIとCLIから共通のビジネスロジックを利用できる開発基盤�
 | 項目 | .NET Framework 4.8 | .NET 10 |
 | --- | --- | --- |
 | TFM (Core / CLI) | net48 | net10.0 |
-| GUI (初期候補) | WPF (net48) | WPF (net10.0-windows) |
+| GUI (初期候補) | WPF / Prism / Material Design (net48) | WPF / Prism / Material Design (net10.0-windows) |
 | CLI | Windows | Windowsを初期対象とし、非Windows対応を妨げない |
-| DBアクセス (必要時) | EF6 / ADO.NET | EF Core / ADO.NET |
+| DBアクセス (必要時) | EF6 / ADO.NET（SQLファイル実行） | EF Core / ADO.NET（SQLファイル実行） |
 | DI | コンストラクタ注入、対応DIライブラリ | コンストラクタ注入、Microsoft.Extensions.DependencyInjection等 |
 | 配布 | EXEおよび依存DLL | フレームワーク依存または自己完結型等 |
 
@@ -135,7 +135,8 @@ src/
 │   ├── Adapters/
 │   │   ├── Database/
 │   │   ├── Files/
-│   │   └── Logging/
+│   │   ├── Logging/
+│   │   └── Export/
 │   └── Fakes/
 ├── DotnetAppBase.Bootstrap/
 │   ├── Configuration/
@@ -144,6 +145,7 @@ src/
 │   ├── Commands/
 │   ├── Options/
 │   ├── Output/
+│   ├── Prompts/
 │   ├── application.json
 │   └── Program.cs
 └── DotnetAppBase.Gui/
@@ -197,7 +199,7 @@ MyApp.exe collect --output ./results
 - 対話入力や表形式の表示は任意機能とする。
 - 機械処理用のJSON出力と診断ログを混在させない。
 
-終了コードの初期案: 0=成功、1=実行失敗、2=引数・設定エラー、3=キャンセル。
+CLIの共通オプション・終了コードはdotnet-cli-templateの実装仕様を確認して整合させる。終了コードの暫定案: 0=成功、1=実行失敗、2=引数・設定エラー、3=キャンセル。
 
 ## 8. 共通基盤機能
 
@@ -224,14 +226,115 @@ MyApp.exe collect --output ./results
 本物の接続先や認証情報は環境別設定で管理し、秘密情報をGitにコミットしない。
 設定ファイルの配置、優先順位、不正な設定値の扱いは実装時に明文化する。
 
-## 9. ライブラリ候補
+## 9. 既存リポジトリの統合
 
-- CommandLineParser / Spectre.Console: CLIの引数解析・表示
-- EF6 / EF Core: データアクセスが必要な場合
-- [ApplicationLogging](https://github.com/Shota-Hamada/ApplicationLogging): ログ基盤
-- [OmniFileAccess](https://github.com/Shota-Hamada/OmniFileAccess): ファイルアクセス基盤
+| リポジトリ | 利用方法 | 現在の公開README上の対象 |
+| --- | --- | --- |
+| [ApplicationLogging](https://github.com/Shota-Hamada/ApplicationLogging) | DLL / targets参照。ILoggerによるログ、JSONL、UDP、終了時Flush | net48 / net8.0 |
+| [OmniFileAccess](https://github.com/Shota-Hamada/OmniFileAccess) | DLL参照。CSV / JSON、必要時Excel Extensions | net48 / net8.0-windowsの配布成果物 |
+| [dotnet-cli-template](https://github.com/Shota-Hamada/dotnet-cli-template) | CLIソースと共通機能を取り込む。System.CommandLine 2.0.0 / Spectre.Console 0.49.1 | net48 / net10.0（ビルド未検証との記載） |
+| [wpf-material-prism-template](https://github.com/Shota-Hamada/wpf-material-prism-template) | WPFソースを取り込む。Prism.Unity / Material Design / MVVM | net48 / net8.0-windows |
 
-採用は必須ではない。対象TFMとの互換性、依存関係、オフライン環境での利用可否を確認してから決定する。
+ライブラリのソースを複製せず、検証済みバイナリと依存DLL、取得元コミット・バージョンを管理する。
+CLIテンプレートのTemplate.Applicationは本リポジトリのCoreに統合し、業務処理の重複を避ける。
+Template.Cli.Core相当の共通機能はまずCLI内のフォルダへ取り込み、独立ライブラリとしての再利用が必要になれば分離する。
+PrismのコンテナをGUIのComposition Rootとして利用し、Bootstrapは共通設定・実装選択・生成処理を提供する。コンテナを二重に持たないことを優先する。
+Coreでは必要に応じてMicrosoft.Extensions.Logging.AbstractionsのILoggerを利用してよいが、ApplicationLoggingやNLogへの直接依存は禁止する。
+.NET 10での既存DLLと依存パッケージの互換性は別途検証し、必要な場合は上流リポジトリで対応する。非Windows CLI対応はWindows固有依存の分離・検証後とする。
+
+各テンプレートには必要に応じて次の構成を追加する。
+
+```text
+templates/<net48 または net10>/
+├── libs/                      # 対象TFM別の検証済みDLL、targets、依存情報
+├── sql/                       # 配布対象のサンプルSQL
+│   └── equipment-summary.sql
+├── src/
+│   ├── DotnetAppBase.Core/
+│   │   ├── Application/
+│   │   │   ├── Services/      # ExportQueryService等
+│   │   │   └── Contracts/
+│   │   └── Ports/             # Query / SQL source / CSV writer等
+│   ├── DotnetAppBase.Infrastructure/
+│   │   ├── Adapters/
+│   │   │   ├── Database/
+│   │   │   │   ├── AdoNet/
+│   │   │   │   └── EntityFramework/  # 必要時のみ
+│   │   │   ├── Files/
+│   │   │   └── Export/
+│   │   └── Fakes/
+│   ├── DotnetAppBase.Bootstrap/
+│   ├── DotnetAppBase.Cli/
+│   │   ├── Common/            # CommonOptions / CommandRunner等
+│   │   ├── Commands/
+│   │   ├── Prompts/
+│   │   ├── Presenters/
+│   │   └── applicationlogging.json
+│   └── DotnetAppBase.Gui/
+│       ├── Views/
+│       ├── ViewModels/
+│       └── applicationlogging.json
+└── tests/
+```
+
+SQLと設定はビルド・配布時に実行ファイルの基準ディレクトリへコピーする。出力先などユーザー指定の相対パスは規則を明文化する。
+オフライン環境用の依存DLL・NuGetキャッシュは取得元とバージョンを固定し、配布手順を整備する。
+
+### 9.1 DBアクセス方針
+
+EF6 / EF Coreは任意機能とし、SQL Serverを初期対象としたADO.NETによるSQLファイル実行を主要サンプルとする。
+
+| 用途 | 実装候補 |
+| --- | --- |
+| 型付きCRUD・業務エンティティ | EF6 / EF Core、またはADO.NET |
+| 既存SQL・集計・任意列の抽出 | ADO.NET / SqlCommand / DbDataReader |
+| 定型データのCSV・JSON出力 | OmniFileAccess |
+| 任意列のCSV出力 | OmniFileAccessの動的列対応を確認し、不足時は拡張または専用Adapter |
+| DBなしでの開発 | FakeQueryExecutor |
+
+CoreにDbConnection、DbDataReader、DbContext、SQLクライアント固有型を公開しない。列定義と行データを表す最小限の契約を利用する。
+SQLファイルの読み込み、DB実行、CSV出力を別の責務として扱い、Application Serviceが処理を組み立てる。
+
+```mermaid
+flowchart LR
+    CLI --> Service[ExportQueryService]
+    GUI --> Service
+    Service --> Source[ISqlSource]
+    Service --> Query[IQueryExecutor]
+    Service --> Writer[ICsvExporter]
+    Source -. implementation .-> File[SQL File Adapter]
+    Query -. implementation .-> ADO[ADO.NET Adapter]
+    Query -. implementation .-> Fake[Fake Adapter]
+    Writer -. implementation .-> CSV[OmniFileAccess Adapter]
+    ADO --> DB[(SQL Server)]
+    CSV --> Output[CSV File]
+```
+
+図は実行時の呼び出し関係を示す。実際のプロジェクト参照方向はInfrastructureからCoreである。
+
+利用例（未実装）:
+
+```powershell
+MyApp.exe sql-export --db MainDb --sql ./sql/equipment-summary.sql --output ./results/summary.csv --non-interactive
+```
+
+- DB接続先は論理名で選択し、複数接続先を設定できるようにする。
+- 初期サンプルは読み取り専用権限・単一結果セットを前提とする。更新系SQL、GO区切り、sqlcmd構文、複数結果セットは初期対象外とし、未対応入力は明示的にエラーとする。
+- SQLパラメータは文字列置換ではなくDbParameterで設定する。信頼できるSQLファイルのみ実行し、DB権限で更新を防止する。
+- CSVは列順、NULL、引用符、改行、文字コード、日付・数値の書式を定義する。Excel向けの数式注入対策は利用形態に応じて検討する。
+- 初期実装は小規模結果をメモリに保持して簡素に実装し、大規模データは後続でストリーミング出力を検討する。
+- キャンセル・タイムアウト・接続破棄を扱う。失敗時に完成済みCSVと誤認されないよう、一時ファイル経由で正常終了時に確定する。既存ファイルは既定で上書きしない。
+
+### 9.2 OmniFileAccessの拡張方針
+
+現行READMEでは型付きCSVの逐次書き込みが確認できるが、任意の列定義を伴う動的CSV出力の公開APIは確認できていない。
+まずソース/APIとテストを確認し、不足する場合のみ次の拡張を検討する。
+
+- 列名と列順を指定した動的CSV出力（0行でもヘッダーを出力）。
+- 行単位の逐次書き込み、非同期処理・キャンセル。
+- 既存のCSVオプション、エスケープ処理、文字コード指定を再利用する。
+
+OmniFileAccessにはDB接続やSQL実行を持たせない。DB固有の処理はDotnetAppBaseのInfrastructureに残す。
 
 ## 10. 開発ロードマップ
 
@@ -239,10 +342,12 @@ MyApp.exe collect --output ./results
 - [ ] net48の最小構成を作成（Core / CLI / Tests）
 - [ ] サンプルのApplication ServiceとFakeを実装
 - [ ] Infrastructure / Bootstrapと設定切替を追加
-- [ ] CLIのサブコマンド、ログ、終了コードを整備
-- [ ] GUIから同一サービスを呼び出す
+- [ ] ADO.NETによるSQLファイル実行とCSV出力（Fake / 実DB）を実装
+- [ ] OmniFileAccessの動的CSV出力対応を調査し、必要時に上流で拡張
+- [ ] dotnet-cli-templateの共通機能を統合し、サブコマンド、ログ、終了コードを整備
+- [ ] wpf-material-prism-templateを統合し、GUIから同一サービスを呼び出す
 - [ ] net10版を作成し、公開契約と基本動作を揃える
-- [ ] 両バージョンのビルド・動作確認
+- [ ] 既存ライブラリを含めた両バージョンのビルド・動作確認
 - [ ] テンプレートから新規アプリを作成する手順を整備
 - [ ] 必要に応じてdotnet new用テンプレートやAGENTS.md / Skillsを追加
 
