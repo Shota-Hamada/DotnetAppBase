@@ -67,10 +67,11 @@ flowchart LR
 | 文書 | 内容 |
 | --- | --- |
 | [目的と設計思想](docs/vision.md) | 設計原則、変更範囲、運用・技術継承 |
+| [基本アーキテクチャ](docs/architecture.md) | 5プロジェクトの責務、参照方向・実行時経路、DI境界、拡張方針 |
 | [ロードマップ](docs/roadmap.md) | 現状調査、v1.0候補、優先順位と未決事項 |
 | [移行前設計資料](docs/legacy-design-notes.md) | 旧READMEの詳細案（正式仕様への移管待ち） |
 
-詳細アーキテクチャ、生成方式、公開契約、開発・テスト・運用手順は[設計Issue](https://github.com/Shota-Hamada/DotnetAppBase/issues)で順次整備します。未作成文書や未実装コマンドを利用可能とは扱いません。
+生成方式、公開契約、開発・テスト・運用手順は[設計Issue](https://github.com/Shota-Hamada/DotnetAppBase/issues)で順次整備します。未作成文書や未実装コマンドを利用可能とは扱いません。
 
 ## 開発への参加
 
