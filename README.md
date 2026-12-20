@@ -69,10 +69,12 @@ flowchart LR
 | [目的と設計思想](docs/vision.md) | 設計原則、変更範囲、運用・技術継承 |
 | [基本アーキテクチャ](docs/architecture.md) | 5プロジェクトの責務、参照方向・実行時経路、DI境界、拡張方針 |
 | [テンプレート設計](docs/template-design.md) | net48/net10の独立構成、命名・生成方式、生成後の管理、生成テスト計画 |
+| [コンポーネント設計](docs/component-design.md) | Service/Port/Adapter、CLI/GUI公開契約、DI、進捗・取消・終了コード、SQL/CSV |
+| [設定ガイド](docs/configuration-guide.md) | 設定優先順位、接続情報、Fake切替、パス・ログ設定 |
 | [ロードマップ](docs/roadmap.md) | 現状調査、v1.0候補、優先順位と未決事項 |
 | [移行前設計資料](docs/legacy-design-notes.md) | 旧READMEの詳細案（正式仕様への移管待ち） |
 
-テンプレート生成方式は設計案（未実装・未検証）です。公開契約、開発・テスト・運用手順は[設計Issue](https://github.com/Shota-Hamada/DotnetAppBase/issues)で順次整備します。未作成文書や未実装コマンドを利用可能とは扱いません。
+テンプレート生成方式は設計案（未実装・未検証）です。公開契約と設定も設計案です。開発・テスト・運用手順は[設計Issue](https://github.com/Shota-Hamada/DotnetAppBase/issues)で順次整備します。未作成文書や未実装コマンドを利用可能とは扱いません。
 
 ## 開発への参加
 
