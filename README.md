@@ -74,6 +74,8 @@ flowchart LR
 | [開発ガイド](docs/development-guide.md) | 機能追加手順、変更ファイル、共通基盤改修の評価 |
 | [コーディング規約](docs/coding-standards.md) | 日本語コメント、責務・再利用、非同期・取消、両TFM制約 |
 | [テストガイド](docs/testing-guide.md) | 単体・結合・依存境界・生成・Windows実環境の検証方針 |
+| [Git運用ガイド](docs/git-workflow.md) | 日本語・Issue/PR/MR・ブランチ・承認・生成アプリへの継承 |
+| [レビューガイド](docs/review-guide.md) | レビュー基準・判定・作業計画と報告書式 |
 | [ロードマップ](docs/roadmap.md) | 現状調査、v1.0候補、優先順位と未決事項 |
 | [移行前設計資料](docs/legacy-design-notes.md) | 旧READMEの詳細案（正式仕様への移管待ち） |
 
@@ -81,4 +83,4 @@ flowchart LR
 
 ## 開発への参加
 
-原則1 Issue・1 PRとし、AI/Codexも明示依頼の範囲で作業できます。人が設計判断・レビュー・マージを管理し、無断でmainへ直接pushまたはマージしません。Issue、PR/MR、レビュー、作業報告は日本語を使用します（技術識別子・エラー原文は例外）。
+原則1 Issue・1 PRとし、AI/Codexも明示依頼の範囲で作業できます。人が設計判断・レビュー・マージを管理し、無断でmainへ直接pushまたはマージしません。Issue、PR/MR、Milestone、レビュー、作業計画・報告は日本語を使用します（技術識別子・エラー原文等は例外）。詳細は[開発への参加ガイド](CONTRIBUTING.md)を参照してください。
