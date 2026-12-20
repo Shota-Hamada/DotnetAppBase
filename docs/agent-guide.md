@@ -77,7 +77,7 @@ $review-architecture このPRの依存方向と共通Serviceの利用をレビ�
 | CONTRIBUTING.mdとdocsの運用・開発規約・設計資料 | 生成アプリのCONTRIBUTING.md、docs/ | 本体固有のIssue、ロードマップ、複数TFM開発指示を除き、生成先の実仕様・契約に適応 |
 | GitHub/GitLab管理テンプレート | 対応する隠しディレクトリ | #7の継承方針、秘密・権限・CI実設定はコピーしない |
 
-共通Skillsの参照に必要なdocs/architecture.md、component-design.md、configuration-guide.md、development-guide.md、coding-standards.md、testing-guide.md、git-workflow.md、review-guide.mdおよびCONTRIBUTING.mdを生成アプリ向けに用意する。本体でのみ必要なdocs/template-design.md等は生成先に必須としない。生成アプリ側のREADME・業務仕様・選択TFMを正とし、参照先が不足した場合は推測して実装しない。
+共通Skillsの参照に必要なdocs/architecture.md、component-design.md、configuration-guide.md、development-guide.md、coding-standards.md、testing-guide.md、git-workflow.md、review-guide.mdおよびCONTRIBUTING.mdを生成アプリ向けに用意する。本体でのみ必要なdocs/template-design.md等は生成先に必須としない。生成アプリ用文書では本体のtemplate-design.md、roadmap.md、旧設計資料やADRへのリンクをそのまま残さず、必要な契約・判断を生成先の文書に適応するか、必要なADR等を適応して同梱する。運用・配布ガイドも生成アプリの対象TFMと配備条件に適応し、参照しない文書へのリンクを残さない。生成後の全相対リンク（README、管理文書・Skillsを含む）を検査し、本体固有のIssueや他TFMへの作業指示が流入しないことをG07/G12・AAI08で確認する。生成アプリ側のREADME・業務仕様・選択TFMを正とし、参照先が不足した場合は推測して実装しない。
 
 生成前に各TFM用の配布元へステージングする方法を実装段階で決める。テンプレートエンジンがリポジトリ外のファイルを暗黙に取得・コピーするという前提にしない。選択した版の生成物に隠しディレクトリを含む必要なファイルを配置し、同名Skillsの重複、参照切れ、その他TFMや本体管理情報の流入がないことを確認する。生成先の更新時は来歴と差分を調べ、承認を得て取り込む。再生成による上書きは禁止。
 
