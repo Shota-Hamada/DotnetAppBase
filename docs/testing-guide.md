@@ -135,13 +135,18 @@ T01〜T20に加え、[設定ガイド](configuration-guide.md)のC01〜C08と[�
 # 将来の実行例。現在のDotnetAppBaseでは未実行。
 foreach ($tfm in @('net48', 'net10')) {
     $root = Join-Path 'templates' $tfm
-    $sln = Join-Path $root 'TemplateApp.sln'
-    dotnet restore $sln
-    if ($LASTEXITCODE -ne 0) { throw "復元失敗: $tfm" }
-    dotnet build $sln -c Release --no-restore
-    if ($LASTEXITCODE -ne 0) { throw "ビルド失敗: $tfm" }
-    dotnet test $sln -c Release --no-build --no-restore
-    if ($LASTEXITCODE -ne 0) { throw "テスト失敗: $tfm" }
+    Push-Location -LiteralPath $root -ErrorAction Stop
+    try {
+        # 選択版のglobal.jsonが有効になる作業ディレクトリで実行。
+        $sln = 'TemplateApp.sln'
+        dotnet restore $sln
+        if ($LASTEXITCODE -ne 0) { throw "復元失敗: $tfm" }
+        dotnet build $sln -c Release --no-restore
+        if ($LASTEXITCODE -ne 0) { throw "ビルド失敗: $tfm" }
+        dotnet test $sln -c Release --no-build --no-restore
+        if ($LASTEXITCODE -ne 0) { throw "テスト失敗: $tfm" }
+    }
+    finally { Pop-Location }
 }
 ```
 

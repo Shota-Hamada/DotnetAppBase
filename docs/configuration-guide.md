@@ -112,7 +112,7 @@ Fakeでも論理接続先の列挙は共通。MainDbは論理名であり、接�
 | Database.CommandTimeoutSeconds | 任意 | 30、整数1〜2147483 |
 | Database.MaxRows | 任意 | 10000、整数1〜10000（初期メモリ保持上限の候補） |
 | Database.Connections | 必須 | 1件以上、論理名は英字開始のASCII英数字/underscore、重複拒否 |
-| Connections.<論理名>.ConnectionString | SqlServer時必須 | 全宣言接続先の空値・書式を検証。Fake時には接続に使わない |
+| Database.Connections.<論理名>.ConnectionString | SqlServer時必須 | 全宣言接続先の空値・書式を検証。Fake時には接続に使わない |
 
 構文と型に加え値域、未知キー、重複キー、空白のみ、配備条件、Providerの接続文字列書式を検証する。すべての設定を起動時に読み、外部接続の疎通自体は必要なコマンド/処理で行う（helpでは実DBを初期化しない）。接続・コマンド期限が操作期限と異なる場合でも実行トークンを伝搬し、制限の短いものが先に到達し得る。タイムアウト0（無期限）は初期対象外。
 
