@@ -76,6 +76,7 @@ flowchart LR
 | [テストガイド](docs/testing-guide.md) | 単体・結合・依存境界・生成・Windows実環境の検証方針 |
 | [Git運用ガイド](docs/git-workflow.md) | 日本語・Issue/PR/MR・ブランチ・承認・生成アプリへの継承 |
 | [レビューガイド](docs/review-guide.md) | レビュー基準・判定・作業計画と報告書式 |
+| [AIエージェント運用・Skillsガイド](docs/agent-guide.md) | 本体・生成アプリの指示、4種のSkill、適用範囲・検証計画 |
 | [ロードマップ](docs/roadmap.md) | 現状調査、v1.0候補、優先順位と未決事項 |
 | [移行前設計資料](docs/legacy-design-notes.md) | 旧READMEの詳細案（正式仕様への移管待ち） |
 
@@ -83,4 +84,4 @@ flowchart LR
 
 ## 開発への参加
 
-原則1 Issue・1 PRとし、AI/Codexも明示依頼の範囲で作業できます。人が設計判断・レビュー・マージを管理し、無断でmainへ直接pushまたはマージしません。Issue、PR/MR、Milestone、レビュー、作業計画・報告は日本語を使用します（技術識別子・エラー原文等は例外）。詳細は[開発への参加ガイド](CONTRIBUTING.md)を参照してください。
+原則1 Issue・1 PRとし、AI/Codexも明示依頼の範囲で作業できます。人が設計判断・レビュー・マージを管理し、無断でmainへ直接pushまたはマージしません。Issue、PR/MR、Milestone、レビュー、作業計画・報告は日本語を使用します（技術識別子・エラー原文等は例外）。詳細は[開発への参加ガイド](CONTRIBUTING.md)を参照してください。AI/Codex向けのリポジトリ指示は[AGENTS.md](AGENTS.md)と[Skillsガイド](docs/agent-guide.md)に記載します（エージェントでの実行・生成組込みは未検証）。
