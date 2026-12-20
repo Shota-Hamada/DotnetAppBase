@@ -71,10 +71,13 @@ flowchart LR
 | [テンプレート設計](docs/template-design.md) | net48/net10の独立構成、命名・生成方式、生成後の管理、生成テスト計画 |
 | [コンポーネント設計](docs/component-design.md) | Service/Port/Adapter、CLI/GUI公開契約、DI、進捗・取消・終了コード、SQL/CSV |
 | [設定ガイド](docs/configuration-guide.md) | 設定優先順位、接続情報、Fake切替、パス・ログ設定 |
+| [開発ガイド](docs/development-guide.md) | 機能追加手順、変更ファイル、共通基盤改修の評価 |
+| [コーディング規約](docs/coding-standards.md) | 日本語コメント、責務・再利用、非同期・取消、両TFM制約 |
+| [テストガイド](docs/testing-guide.md) | 単体・結合・依存境界・生成・Windows実環境の検証方針 |
 | [ロードマップ](docs/roadmap.md) | 現状調査、v1.0候補、優先順位と未決事項 |
 | [移行前設計資料](docs/legacy-design-notes.md) | 旧READMEの詳細案（正式仕様への移管待ち） |
 
-テンプレート生成方式は設計案（未実装・未検証）です。公開契約と設定も設計案です。開発・テスト・運用手順は[設計Issue](https://github.com/Shota-Hamada/DotnetAppBase/issues)で順次整備します。未作成文書や未実装コマンドを利用可能とは扱いません。
+テンプレート生成方式は設計案（未実装・未検証）です。公開契約と設定も設計案です。開発・テスト手順も実装前の方針です。運用手順は[設計Issue](https://github.com/Shota-Hamada/DotnetAppBase/issues)で順次整備します。未作成文書や未実装コマンドを利用可能とは扱いません。
 
 ## 開発への参加
 
