@@ -77,10 +77,13 @@ flowchart LR
 | [Git運用ガイド](docs/git-workflow.md) | 日本語・Issue/PR/MR・ブランチ・承認・生成アプリへの継承 |
 | [レビューガイド](docs/review-guide.md) | レビュー基準・判定・作業計画と報告書式 |
 | [AIエージェント運用・Skillsガイド](docs/agent-guide.md) | 本体・生成アプリの指示、4種のSkill、適用範囲・検証計画 |
+| [運用ガイド](docs/operation-guide.md) | ログ・設定・障害調査・復旧 |
+| [配布ガイド](docs/deployment-guide.md) | Windows・オフライン依存・ビルド・版更新と切り戻し |
+| [CI/CDガイド](docs/ci-cd-guide.md) | ローカル検証優先、GitHub Actions・GitLab CI、費用・成果物管理 |
 | [ロードマップ](docs/roadmap.md) | 現状調査、v1.0候補、優先順位と未決事項 |
 | [移行前設計資料](docs/legacy-design-notes.md) | 旧READMEの詳細案（正式仕様への移管待ち） |
 
-テンプレート生成方式は設計案（未実装・未検証）です。公開契約と設定も設計案です。開発・テスト手順も実装前の方針です。運用手順は[設計Issue](https://github.com/Shota-Hamada/DotnetAppBase/issues)で順次整備します。未作成文書や未実装コマンドを利用可能とは扱いません。
+テンプレート生成方式は設計案（未実装・未検証）です。公開契約と設定も設計案です。開発・テスト手順も実装前の方針です。運用・配布・CIも実装前の方針です。残る横断レビューは[設計Issue](https://github.com/Shota-Hamada/DotnetAppBase/issues)で順次整備します。未作成文書や未実装コマンドを利用可能とは扱いません。
 
 ## 開発への参加
 
