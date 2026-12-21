@@ -91,3 +91,110 @@ Runner は action 呼出前に取消を確認し、正常復帰後には再確�
 - **LICENSE**　Prism.Core、Prism.Unity、Prism.Wpf
 - **MIT**　MaterialDesignColors、MaterialDesignThemes、Microsoft.Bcl.AsyncInterfaces、Microsoft.Extensions.Configuration.Abstractions、Microsoft.Extensions.DependencyInjection、Microsoft.Extensions.DependencyInjection.Abstractions、Microsoft.Extensions.Logging、Microsoft.Extensions.Logging.Abstractions、Microsoft.Extensions.Options、Microsoft.Extensions.Primitives、Microsoft.Xaml.Behaviors.Wpf、Spectre.Console、System.CommandLine、System.Diagnostics.DiagnosticSource、System.Runtime.CompilerServices.Unsafe、System.Text.Encodings.Web、System.Text.Json
 - **個別確認**　Microsoft.NETFramework.ReferenceAssemblies、Microsoft.NETFramework.ReferenceAssemblies.net48、System.Buffers、System.Memory、System.Numerics.Vectors、System.Runtime.CompilerServices.Unsafe、System.Threading.Tasks.Extensions、System.ValueTuple、Unity.Abstractions、Unity.Container
+
+## 採否レビューと後続 Issue の条件
+
+5プロジェクト（Core、Infrastructure、Bootstrap、Cli、Gui）の構成を維持する案とする。Core は UI 非依存、Bootstrap は登録を共有し、CLI は MS DI、GUI は Prism の各コンテナを所有する。採用案は人のレビュー対象である。
+
+|資産|採用候補|採用条件|代替案|残課題・引継ぎ|
+|---|---|---|---|---|
+|CLI|共通オプション・Runner・出力分離をソース利用|改変・配布許諾と net48 実機での終了契約|許諾を得られなければ既存設計の必要な CLI 契約だけを独立実装する案を審査|確定と通知の間の取消、失敗時の終了コード（#23、#26）|
+|WPF|Prism.Unity と Material Design の既存登録・テーマを利用|上流ソース許諾、両版の Windows 実画面・破棄の検証|同じ Gui 内で必要な登録・画面のみを独立構成する案を審査|Prism 単一コンテナ、ログ所有権、Pack URI（#25〜#27）|
+|ApplicationLogging|ホストで初期化・終了する DLL/targets|再配布許諾、TFM ごとの依存固定、Prism 統合と一度だけの資源解放|版調整で成立しない場合は採用保留、互換版を上流の別 Issue で相談|書込障害、net48 の実行、net10 の版合わせ、オフライン配布（#23、#25、#26、#28）|
+|OmniFileAccess|型付き固定列用途に限定。今回の任意列 CSV は Infrastructure 内の専用 Adapter が第一候補|DLL 利用時は許諾・対応 TFM、どの方式でも列順・上限・取消・非上書き確定の実証|上流の別 Issue で任意列・汎用 TFM 対応を相談。Windows 限定化だけでは CSV 契約は解決しない|Fake と実 DB の出力一致、競合、TFM フォールバック排除（#22〜#24、#26）|
+
+下表は V01 から引き継ぐ判定と各 Issue の受入条件を要約したもの。着手には先行結果の人によるレビューと明示依頼が必要。未実施の必須試験は未達として記録する。
+
+|対象|実装着手条件|完了条件・必要な証跡|
+|---|---|---|
+|[#22 net48 業務最小縦断](https://github.com/Shota-Hamada/DotnetAppBase/issues/22)|#21 の構成、利用許諾、専用 CSV Adapter と上限を承認|UI 非依存の Service を Fake で実行。列順・0行・引用・null・BOMなし/CRLF、取消・競合時の非上書きと一時物削除を確認|
+|[#23 Bootstrap・CLI](https://github.com/Shota-Hamada/DotnetAppBase/issues/23)|#22 の契約、CLI 利用条件とログ依存候補を確認|net48 で設定・Fake・非対話・出力分離、0/1/2/124/130、確定後の通知失敗とファイル保持を実測。CLI 所有のロガーの最終行・終了・障害処理を確認|
+|[#24 SQL Server Adapter](https://github.com/Shota-Hamada/DotnetAppBase/issues/24)|#23、SqlClient の版と許諾、隔離した読取専用 DB・権限の明示承認|型付きパラメータ・実結果と CSV の一致、期限・取消・上限・失敗時の資源解放、Fake への暗黙切替がないことを実測|
+|[#25 net48 GUI](https://github.com/Shota-Hamada/DotnetAppBase/issues/25)|#23・#24、WPF 許諾、Windows 実デスクトップを確保。順序変更は人が判断|Shell・テーマと単一 Prism コンテナを実機確認。CLI と同じ Fake 結果、実行中の閉鎖・取消・遅着通知、ログの最終行と破棄回数を記録|
+|[#26 net10 と両版回帰](https://github.com/Shota-Hamada/DotnetAppBase/issues/26)|#21〜#25、ホスト TFM・ログの依存版と所有者を確定|独立した5プロジェクトで参照境界を検査。意図しない net48 解決を排除し、両版で同一入力の CLI/GUI・CSV・ログ・実 Adapter の結果を個別記録|
+|[#27 テンプレート生成](https://github.com/Shota-Hamada/DotnetAppBase/issues/27)|#26、配布可能な資産・版・正式名を確定|各版2名称で生成・復元・ビルド・Fake CLI/WPF 起動。XAML/Pack URI、DLL/targets、AGENTS.md・Skills の継承と無許諾資産の除外を確認|
+|[#28 運用・配布判定](https://github.com/Shota-Hamada/DotnetAppBase/issues/28)|#27、許諾済み DLL・nupkg・ハッシュ・クリーン Windows と許可済み検証先を用意|ネットワーク遮断・空キャッシュで復元から起動まで実証し、更新・切戻し・追加容易性を測定。合否・未実施・合意済み対象外を区別して人がリリース判定|
+
+## 最小ホストの再現と診断証跡
+
+[プロジェクト設定](../validation/issue-21/Probe.csproj) と [検証コード](../validation/issue-21/Program.cs) を検証専用に保存した。初回の試験をもとに、再実行時は毎回別の出力先を作り、期待値に合わなければ終了1とする。CSV のレコード末尾は実行 OS の改行と比較するため、この試験は製品要件の CRLF 保証には使えない。成果物・上流のコピーは本体のビルド・配布対象外。
+
+### 準備（Bash、Linux x64）
+
+空の作業ディレクトリに、この PR の DotnetAppBase を同名で配置する。SDK 8.0.425 と 10.0.405 を用意し、次の SDK8 / SDK10 は各 dotnet 実行ファイルの絶対パスに合わせる。初回は NuGet のオンライン復元が必要。
+
+```bash
+SDK8=/path/to/sdk8/dotnet
+SDK10=/path/to/sdk10/dotnet
+export DOTNET_CLI_HOME="$PWD/scratch/home" NUGET_PACKAGES="$PWD/scratch/packages"
+
+while read -r repo sha; do
+  git clone "https://github.com/Shota-Hamada/$repo.git" "$repo" || exit 1
+  git -C "$repo" checkout --detach "$sha" || exit 1
+done <<'REVISIONS'
+dotnet-cli-template 920de7e2f62987fb3abb56d9e974bcf7130eccae
+wpf-material-prism-template 104ded00f31328e1b218d732d7f140d3d66d622e
+ApplicationLogging 831617e4c0355cd065f6b77c9bc8fce4639198eb
+OmniFileAccess b550ca628859f0e0f4c0e6da11407fe0aedc835b
+REVISIONS
+
+(cd ApplicationLogging && "$SDK8" build src/ApplicationLogging -c Release)
+(cd OmniFileAccess && "$SDK8" build OmniFileAccess -c Release)
+mkdir -p scratch/probe
+cp DotnetAppBase/validation/issue-21/{Probe.csproj,Program.cs} scratch/probe/
+cd scratch/probe
+```
+
+### ホスト6条件の再実行
+
+上記ディレクトリから次の順で実行する。各行の先頭は `"$SDK10"`。次の restore が obj/project.assets.json を更新するため、各コマンドの直後に終了コードを記録し、必要に応じて同ファイルを別名で保存する。
+
+|条件|引数|期待値|再実行の実績|
+|---|---|---|---|
+|プロジェクト参照・汎用 TFM|build -p:ProbeMode=Project -p:HostTfm=net10.0|版衝突|終了1、NU1605|
+|プロジェクト参照・Windows TFM|build -p:ProbeMode=Project|版衝突|終了1、NU1605|
+|ログ版調整・汎用 TFM|build -p:ProbeMode=Project -p:AlignLogging=true -p:HostTfm=net10.0|ログ衝突解消、Omni フォールバック|終了0、NU1702。互換性の判定は不適合|
+|ログ版調整・Windows TFM|build -p:ProbeMode=Project -p:AlignLogging=true|意図した両ライブラリを選択|終了0、警告0、ログ net8.0／Omni net8.0-windows|
+|DLL 参照・Windows TFM|run|CSV 2条件、Runner の期限・取消、JSONL を確認|Linux 上で終了0。stdout は下記の1行。stderr に期限と取消の診断各1行|
+|DLL 参照・net48|build -p:HostTfm=net48|net48 DLL から exe を生成|終了0、警告0。Windows での実行は未検証|
+
+```text
+header=True values=True timeout=124 cancelled=130 logged=True
+```
+
+**NU1605。** 先頭2条件のエラー抜粋。失敗時の assets の targets には NLog.Extensions.Logging/6.2.0 の lib/net10.0 と Microsoft.Extensions.Logging/8.0.0 の lib/net8.0 が記録された。後者が前者の下限を満たさず復元が終了1となる。検証ホストで Logging 10.0.0 を直接指定すると lib/net10.0/Microsoft.Extensions.Logging.dll に変わる。この指定を製品に採用するにはホストごとの追加検証を要する。
+
+```text
+error NU1605: Warning As Error: Detected package downgrade: Microsoft.Extensions.Logging from 10.0.0 to 8.0.0.
+Probe -> ApplicationLogging -> NLog.Extensions.Logging 6.2.0 -> Microsoft.Extensions.Logging (>= 10.0.0)
+Probe -> ApplicationLogging -> Microsoft.Extensions.Logging (>= 8.0.0)
+```
+
+**NU1702。** 3番目の build の抜粋（パスは省略）。targets.net10.0 の OmniFileAccess/1.0.0.framework は `.NETFramework,Version=v4.8`、ApplicationLogging/1.0.0.framework は `.NETCoreApp,Version=v8.0`。ビルドログでも Omni の出力先は bin/Debug/net48。4番目では bin/Debug/net8.0-windows に変わった。
+
+```text
+warning NU1702: ProjectReference '…/OmniFileAccess.csproj' was resolved using '.NETFramework,Version=v4.8' instead of the project target framework '.NETCoreApp,Version=v10.0'. This project may not be fully compatible with your project.
+```
+
+### WPF 移植試験の参照先
+
+上記 scratch/probe から SDK 10 を使う。Windows 向けプロジェクトの global.json とソースを維持したまま TFM をコマンドラインで指定する。
+
+```bash
+wpf=../../wpf-material-prism-template/src/WpfMaterialPrismTemplate
+"$SDK10" restore "$wpf" -p:TargetFrameworks=net10.0-windows
+"$SDK10" build "$wpf" -c Release -p:TargetFrameworks=net10.0-windows --no-restore
+```
+
+再実行は restore/build とも終了0、ビルド警告0。以下は obj/project.assets.json の targets → net10.0-windows → compile の実測。XAML のコンパイルまでを確認した。
+
+|区分|パッケージ・版|選択されたコンパイル資産（lib/ 以下）|
+|---|---|---|
+|直接|MaterialDesignThemes 5.3.2|net10.0-windows7.0/MaterialDesignThemes.Wpf.dll|
+|直接|Prism.Unity 8.1.97|net5.0-windows7.0/Prism.Unity.Wpf.dll|
+|推移|MaterialDesignColors 5.3.2|net10.0-windows7.0/MaterialDesignColors.dll|
+|推移|Microsoft.Xaml.Behaviors.Wpf 1.1.77|net6.0-windows7.0/Microsoft.Xaml.Behaviors.dll|
+|推移|Prism.Wpf 8.1.97|net5.0-windows7.0/Prism.Wpf.dll|
+|推移|Prism.Core 8.1.97|net5.0/Prism.dll|
+|推移|Unity.Container 5.11.11|netcoreapp3.0/Unity.Container.dll|
+|推移|Unity.Abstractions 5.11.7|netcoreapp3.0/Unity.Abstractions.dll|
