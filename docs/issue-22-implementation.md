@@ -68,11 +68,11 @@ Linux補助試験は templates/net48 の src と tests をリポジトリ外の�
 dotnet run --project tests/TemplateApp.Tests
 ```
 
-本体の net48 ソースはコピー元を維持する。結果の互換性評価にはWindows実機で同じ39件を実行する必要がある。
+本体の net48 ソースはコピー元を維持する。結果の互換性評価にはWindows実機で同じ43件を実行する必要がある。
 
 ## 実行結果と対応表
 
-Debian 13.7 x64、SDK 10.0.405。net48 Debug の本体・テストをビルドして警告0、エラー0。Linux隔離コピーの net10.0 補助試験は39件成功、失敗0。Windows net48 の実行件数は0件（未実施）。
+Debian 13.7 x64、SDK 10.0.405。net48 Debug の本体・テストをビルドして警告0、エラー0。Linux隔離コピーの net10.0 補助試験は43件成功、失敗0。Windows net48 の実行件数は0件（未実施）。
 
 |計画|今回の試験|結果と制約|
 |---|---|---|
@@ -88,6 +88,41 @@ Debian 13.7 x64、SDK 10.0.405。net48 Debug の本体・テストをビルド�
 
 ## 変更ファイルと残課題
 
-追加は templates/net48 の global.json、Directory.Build.props、.gitignore、TemplateApp.sln、src の各公開型と AssemblyInfo.cs・2 csproj、tests の Program.cs・csproj、tools/check-references.py、およびこの報告書。既存共通基盤の改修件数は0。
+追加は templates/net48 の global.json、Directory.Build.props、.gitignore、TemplateApp.sln、src の各公開型と AssemblyInfo.cs・2 csproj、tests の Program.cs・csproj と Core/Infrastructure/Integration/Support の試験ファイル、tools/check-references.py、およびこの報告書。既存共通基盤の改修件数は0。
 
 Windowsでの未実施項目は上記の再現手順と権限・ファイル競合条件を用いて確認する。#23 以降では各ホストの設定値から上限を注入し、確定済み結果の通知失敗を区別する。SDK固定版、テスト実行器の採否、文字数計測の単位とヘッダー算入、名前の比較規則はレビュー対象。Issue #22 の実装とクラウド検証を提出し、Windows必須試験の完了判定を人に求める。
+
+## PR #30 レビュー対応
+
+### CSV と競合同期の回帰
+
+1列の null または空文字は `""\r\n` を出力する。空行を無視する読込側でも1列1行を識別できる。複数列の空セルは従来のカンマ区切りを維持する。追加試験は null・空文字それぞれの正確なUTF-8バイトと再読込結果（ヘッダー＋空セル＋後続行）、1列0行のヘッダーのみを確認する。再読込器は当該fixtureの範囲だけを扱い、汎用CSV読込実装を本体に追加しない。
+
+並行試験は Barrier.SignalAndWait の false を TimeoutException に変換する。例外は出力競合を扱う OperationFailedException の捕捉範囲外へ伝搬するため、同期できなければ試験全体が失敗する。両参加者の完了後は CurrentPhaseNumber=1 も確認する。片方しか到着しない Barrier を使い、タイムアウトを成功扱いしない負例を追加した。
+
+旧39件をすべて維持し、追加4件で43件とした。net48 Debug は警告0・エラー0、Linux net10.0 隔離コピーの43件が成功。Windows net48 の実行は引き続き0件（未実施）。上記 Windows コマンドをそのまま使って再実行する。
+
+### テストの配置と実行器
+
+Program.cs は登録と実行結果の集計のみ。Core は入力・結果・Service、Infrastructure は実ファイルとCSV回帰、Integration は実SQL＋Fake＋CSVの縦断、Support はアサート・一時ディレクトリ・Portスタブ・同期支援を担当する。同一 partial クラスをファイルで分割し、テスト間の共通状態・ヘルパーを必要以上に公開しない。
+
+|方式|利点|制約と採否|
+|---|---|---|
+|MSTest|標準的なテスト発見・フィルター・IDE連携・結果形式を利用できる|Test SDK、Adapter、Framework の版固定と net48 発見・実行検証が必要。今回の依存追加制約とWindows未検証のため保留|
+|現行exe|追加パッケージなしで既存試験を維持でき、終了コード・成功失敗件数を明示できる|dotnet test による発見・TRX等の標準出力はない。今回継続採用。件数や失敗の見落としを防ぐ負例を持つ|
+
+### Issue #24 への取消契約の引継ぎ
+
+QueryResult のコンストラクタは同期処理で CancellationToken を受け取らず、列・行の列挙とコピー中に取消を確認しない。再検査 Validate は各行の開始で確認するが、列名・同一行のセル間では確認しない。Service は問い合わせ復帰後にも確認するため取消は伝搬するものの、生成・検査の途中で直ちに停止する保証はない。
+
+#24 のSQL Server Adapter設計時に次を確認する。
+
+- Reader の ReadAsync と各行・大きな値の取得時に取消を確認し、上限超過前に読み込みを止める。Reader/接続は必ず解放する。
+- 列・行を取得後に QueryResult へコピーする間の取消遅延と二重保持を測定する。行数上限だけで大きなセルの負荷を制御したとみなさない。
+- 必要なら生成/再検査に token を渡す契約変更案をレビューする。既存呼出しとスナップショットの不変性を保持する。
+- 取消済みでの生成開始、大量行生成の途中、広い1行の検査中の取消を決定的に注入する試験を設計し、CSV出力へ進まないことを確認する。
+- Windows net48 と許可済みDBで取消遅延・資源解放を実測する。今回のスタブ試験から実DBの取消応答性を推定しない。
+
+この節は引継ぎ事項の記録であり、QueryResult の公開契約変更や #24 の実装着手は別依頼で行う。
+
+回帰試験の検出力も隔離コピーで確認した。空セル引用とタイムアウト戻り値の検査だけを修正前へ戻すと、43件中40件成功・3件失敗となり、null・空文字・同期タイムアウト拒否の3試験が意図どおり不具合を検出した。PRのコードは修正後の状態を保持する。

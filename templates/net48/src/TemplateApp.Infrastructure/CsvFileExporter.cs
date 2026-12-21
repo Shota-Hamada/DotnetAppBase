@@ -24,9 +24,9 @@ public sealed class CsvFileExporter : ICsvExporter
                 using (var writer = new StreamWriter(stream, new System.Text.UTF8Encoding(false, true)))
                 {
                     writer.NewLine = "\r\n";
-                    await WriteRecord(writer, data.Columns, token).ConfigureAwait(false);
+                    await WriteRecord(writer, data.Columns, data.Columns.Count, token).ConfigureAwait(false);
                     foreach (var row in data.Rows)
-                        await WriteRecord(writer, row.Select(CellValue.Format), token).ConfigureAwait(false);
+                        await WriteRecord(writer, row.Select(CellValue.Format), data.Columns.Count, token).ConfigureAwait(false);
                     await writer.FlushAsync().ConfigureAwait(false);
                 }
             }
@@ -54,7 +54,7 @@ public sealed class CsvFileExporter : ICsvExporter
         }
     }
 
-    private async Task WriteRecord(StreamWriter writer, IEnumerable<string> cells, CancellationToken token)
+    private async Task WriteRecord(StreamWriter writer, IEnumerable<string> cells, int columnCount, CancellationToken token)
     {
         BeforeRecord?.Invoke();
         bool first = true;
@@ -63,7 +63,8 @@ public sealed class CsvFileExporter : ICsvExporter
             token.ThrowIfCancellationRequested();
             if (!first) await writer.WriteAsync(',').ConfigureAwait(false);
             string escaped = cell;
-            if (cell.IndexOfAny(new[] { ',', '"', '\r', '\n' }) >= 0)
+            // 1列の空セルは空行と区別する。空行を無視するCSV読込でも行数を保持する。
+            if ((columnCount == 1 && cell.Length == 0) || cell.IndexOfAny(new[] { ',', '"', '\r', '\n' }) >= 0)
                 escaped = "\"" + cell.Replace("\"", "\"\"") + "\"";
             await writer.WriteAsync(escaped).ConfigureAwait(false);
             first = false;
