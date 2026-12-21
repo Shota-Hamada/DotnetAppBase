@@ -1,0 +1,7 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup><OutputType>Exe</OutputType></PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../src/TemplateApp.Core/TemplateApp.Core.csproj" />
+    <ProjectReference Include="../../src/TemplateApp.Infrastructure/TemplateApp.Infrastructure.csproj" />
+  </ItemGroup>
+</Project>

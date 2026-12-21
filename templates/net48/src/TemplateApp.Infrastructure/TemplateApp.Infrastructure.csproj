@@ -1,0 +1,3 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup><ProjectReference Include="../TemplateApp.Core/TemplateApp.Core.csproj" /></ItemGroup>
+</Project>
