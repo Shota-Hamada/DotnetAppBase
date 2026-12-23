@@ -13,6 +13,7 @@ internal static partial class Program
         CoreCases();
         FileCases();
         IntegrationCases();
+        CliCases();
         int failed = 0;
         foreach (var test in Cases)
         {

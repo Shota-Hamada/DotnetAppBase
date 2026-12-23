@@ -1,0 +1,7 @@
+{
+  "ApplicationLogging": {
+    "ApplicationName": "TemplateApp.Cli",
+    "File": { "Enabled": true, "DirectoryPath": "logs" },
+    "Network": { "Enabled": false }
+  }
+}
