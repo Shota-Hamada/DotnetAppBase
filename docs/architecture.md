@@ -56,6 +56,7 @@ flowchart TD
     Bootstrap --> Core
     Bootstrap --> Infrastructure["Infrastructure"]
     Infrastructure --> Core
+    Infrastructure --> Omni["OmniFileAccess net48 DLL"]
 ```
 
 ### 3.1 直接参照の許可表

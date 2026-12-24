@@ -122,6 +122,20 @@ internal static partial class Program
             Equal(true, errors.ToString().Contains("CSV確定済み"));
             Equal(false, errors.ToString().Contains("secret-fixture"));
         }));
+        foreach (bool committedState in new[] { false, true })
+            Cases.Add(("T09 CSV後始末失敗 " + committedState, async () =>
+            {
+                using var errors = new StringWriter();
+                var cancellation = new OperationCanceledException("取消原因");
+                var cleanup = new IOException("削除原因");
+                var combined = new AggregateException(cancellation, cleanup);
+                var failure = new OperationFailedException("Csv", "CleanupFailed", combined, committedState);
+                Equal(1, await CommandExecution.RunAsync(_ => throw failure, _ => Task.CompletedTask,
+                    errors, TimeSpan.FromSeconds(1), default));
+                Equal(true, errors.ToString().Contains(committedState ? "CSV確定済み・後始末異常" : "CSV未確定・後始末異常"));
+                Equal(false, errors.ToString().Contains("取消原因"));
+                Equal(true, ReferenceEquals(combined, failure.InnerException));
+            }));
         Cases.Add(("T13 メタデータ既存保持", async () =>
         {
             using var files = new Files();

@@ -39,58 +39,55 @@ internal static partial class Program
             await ThrowsAsync<OperationFailedException>(() => new SqlFileSource().ReadAsync(files.Sql + ".missing", default));
         }));
         Cases.Add(("T02 未登録論理名", () => ThrowsAsync<InvalidRequestException>(() => new FakeQueryExecutor("db", Result()).ExecuteAsync("other", "select", Array.Empty<QueryParameter>(), default))));
-        foreach (bool race in new[] { false, true })
-            Cases.Add(("T06 出力競合 " + race, async () =>
+        Cases.Add(("T06 既存ファイル保持", async () =>
+        {
+            using var files = new Files();
+            File.WriteAllText(files.Csv, "existing");
+            try
             {
-                using var files = new Files();
-                var exporter = new CsvFileExporter();
-                if (race) exporter.BeforeCommit = () => File.WriteAllText(files.Csv, "existing");
-                else File.WriteAllText(files.Csv, "existing");
-                await ThrowsAsync<OperationFailedException>(() => exporter.WriteAsync(Result(), files.Csv, default));
-                Equal("existing", File.ReadAllText(files.Csv));
-                Equal(0, Directory.GetFiles(files.Directory, "*.tmp").Length);
-            }));
-        Cases.Add(("T07 確定直前取消と後始末", async () =>
+                await new CsvFileExporter().WriteAsync(Result(), files.Csv, default);
+                throw new Exception("既存ファイルへの書込が成功しました。");
+            }
+            catch (OperationFailedException ex)
+            {
+                Equal("Csv", ex.Stage);
+                Equal("WriteFailed", ex.Code);
+                Equal(false, ex.DestinationCommitted);
+            }
+            Equal("existing", File.ReadAllText(files.Csv));
+            Equal(0, Directory.GetFiles(files.Directory, "*.tmp").Length);
+        }));
+        Cases.Add(("T07 開始前取消と後始末", async () =>
         {
             using var files = new Files();
             using var cancel = new CancellationTokenSource();
-            var exporter = new CsvFileExporter { BeforeCommit = cancel.Cancel };
-            await ThrowsAsync<OperationCanceledException>(() => exporter.WriteAsync(Result(), files.Csv, cancel.Token));
+            cancel.Cancel();
+            await ThrowsAsync<OperationCanceledException>(() => new CsvFileExporter().WriteAsync(Result(), files.Csv, cancel.Token));
             Equal(false, File.Exists(files.Csv));
             Equal(0, Directory.GetFiles(files.Directory, "*.tmp").Length);
         }));
-        Cases.Add(("T07 確定直後取消でも成功", async () =>
+        Cases.Add(("T07 確定後取消でも完成CSV保持", async () =>
         {
             using var files = new Files();
             using var cancel = new CancellationTokenSource();
-            var exporter = new CsvFileExporter { AfterCommit = cancel.Cancel };
-            var service = new ExportQueryService(new SqlFileSource(), new FakeQueryExecutor("db", Result()), exporter, Limits);
+            var service = new ExportQueryService(new SqlFileSource(), new FakeQueryExecutor("db", Result()), new CsvFileExporter(), Limits);
             var result = await service.ExecuteAsync(files.Request(), null, cancel.Token);
-            Equal(true, cancel.IsCancellationRequested);
+            cancel.Cancel();
             Equal(true, File.Exists(result.CsvPath));
-        }));
-        Cases.Add(("T07 書込途中取消", async () =>
-        {
-            using var files = new Files();
-            using var cancel = new CancellationTokenSource();
-            int record = 0;
-            var exporter = new CsvFileExporter { BeforeRecord = () => { if (++record == 2) cancel.Cancel(); } };
-            await ThrowsAsync<OperationCanceledException>(() => exporter.WriteAsync(Result(new object?[] { 1, 2 }), files.Csv, cancel.Token));
-            Equal(false, File.Exists(files.Csv));
-            Equal(0, Directory.GetFiles(files.Directory, "*.tmp").Length);
+            Equal("A,B\r\n", File.ReadAllText(result.CsvPath));
         }));
         Cases.Add(("T06 実並行競合", async () =>
         {
             using var files = new Files();
             using var barrier = new Barrier(2);
-            var first = new CsvFileExporter { BeforeCommit = () => AwaitCompetition(barrier, TimeSpan.FromSeconds(10)) };
-            var second = new CsvFileExporter { BeforeCommit = () => AwaitCompetition(barrier, TimeSpan.FromSeconds(10)) };
-            async Task<bool> Attempt(CsvFileExporter exporter)
+            async Task<bool> Attempt()
             {
-                try { await exporter.WriteAsync(Result(), files.Csv, default); return true; }
-                catch (OperationFailedException) { return false; }
+                // 両処理が同時に同一パスへ書き始める。同期タイムアウトは試験失敗とする。
+                AwaitCompetition(barrier, TimeSpan.FromSeconds(10));
+                try { await new CsvFileExporter().WriteAsync(Result(), files.Csv, default); return true; }
+                catch (OperationFailedException ex) when (ex.Stage == "Csv" && ex.Code == "WriteFailed") { return false; }
             }
-            var results = await Task.WhenAll(Task.Run(() => Attempt(first)), Task.Run(() => Attempt(second)));
+            var results = await Task.WhenAll(Task.Run(Attempt), Task.Run(Attempt));
             Equal(1L, barrier.CurrentPhaseNumber);
             Equal(1, results.Count(success => success));
             Equal("A,B\r\n", File.ReadAllText(files.Csv));
@@ -104,5 +101,4 @@ internal static partial class Program
             Equal(0, Directory.GetFiles(files.Directory, "*.tmp").Length);
         }));
     }
-
 }

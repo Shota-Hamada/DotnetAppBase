@@ -1,3 +1,16 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <ItemGroup><ProjectReference Include="../TemplateApp.Core/TemplateApp.Core.csproj" /></ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../TemplateApp.Core/TemplateApp.Core.csproj" />
+    <Reference Include="OmniFileAccess">
+      <HintPath>$(OmniFileAccessAssemblyPath)</HintPath>
+      <Private>true</Private>
+    </Reference>
+  </ItemGroup>
+  <!-- 利用側が配布パッケージのnet48 DLLを明示する。バイナリはリポジトリへ同梱しない。 -->
+  <Target Name="RequireOmniFileAccessAsset" BeforeTargets="ResolveReferences">
+    <Error Condition="'$(OmniFileAccessAssemblyPath)' == '' or !Exists('$(OmniFileAccessAssemblyPath)')"
+           Text="OmniFileAccessAssemblyPath に配布パッケージの net48 DLL を指定してください。" />
+    <Error Condition="'$(OmniFileAccessAssemblyPath)' != '' and $([System.String]::Copy('$(OmniFileAccessAssemblyPath)').Replace('\','/').Contains('/net48/')) != 'True'"
+           Text="OmniFileAccessAssemblyPath には net48 資産を指定してください。" />
+  </Target>
 </Project>

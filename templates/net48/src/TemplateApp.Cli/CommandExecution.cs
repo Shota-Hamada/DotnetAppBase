@@ -27,6 +27,14 @@ internal static class CommandExecution
         { errors.WriteLine("期限により中断しました。"); return 124; }
         catch (InvalidRequestException) when (!committed)
         { errors.WriteLine("入力を確認してください。"); return 2; }
+        catch (OperationFailedException ex) when (!committed && ex.Stage == "Csv" && ex.Code == "CleanupFailed")
+        {
+            // 確定前の取消も後始末に失敗した場合は例外内に保持し、正常な取消として扱わない。
+            errors.WriteLine(ex.DestinationCommitted
+                ? "CSV確定済み・後始末異常。"
+                : "CSV未確定・後始末異常。");
+            return 1;
+        }
         catch (Exception)
         {
             errors.WriteLine(committed ? "CSV確定済み・結果通知失敗。" : "処理に失敗しました。");

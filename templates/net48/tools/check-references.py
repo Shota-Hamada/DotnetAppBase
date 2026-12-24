@@ -39,8 +39,9 @@ for project in sorted((root / "src").glob("*/*.csproj")):
                  "System.Numerics", "System.IO.Compression.FileSystem"}
     explicit = [item for item in items["Reference"]
                 if item["Identity"] not in framework or item.get("HintPath")]
-    # ApplicationLoggingはCLIの明示DLL参照だけを許可。実資産の版・許諾は採用検証で確認する。
-    if any(project.stem != "TemplateApp.Cli" or item["Identity"] != "ApplicationLogging"
-           for item in explicit):
+    # 明示DLLは所有するAdapter/ホストだけが参照する。TFMと実資産は別途確認する。
+    permitted = {("TemplateApp.Cli", "ApplicationLogging"),
+                 ("TemplateApp.Infrastructure", "OmniFileAccess")}
+    if any((project.stem, item["Identity"]) not in permitted for item in explicit):
         raise ValueError("明示DLL参照を個別確認してください")
     print(f"PASS {project.stem} -> {references}")

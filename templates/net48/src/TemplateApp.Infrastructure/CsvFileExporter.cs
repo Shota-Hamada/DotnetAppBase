@@ -1,74 +1,62 @@
+using System.Runtime.Versioning;
+using System.Text;
+using OmniFileAccess;
 using TemplateApp.Core;
 
 namespace TemplateApp.Infrastructure;
 
-/// <summary>一時ファイルを同じディレクトリで作り、上書きしない移動でCSVを確定します。</summary>
+/// <summary>業務結果の文字列化だけを担い、CSVの生成と安全な確定はOmniFileAccessへ委譲します。</summary>
 public sealed class CsvFileExporter : ICsvExporter
 {
-    // テストは境界で競合・取消を注入する。本番には公開せず、独自ファイルシステム抽象を増やさない。
-    internal Action? BeforeRecord { get; set; }
-    internal Action? BeforeCommit { get; set; }
-    internal Action? AfterCommit { get; set; }
+    private static readonly CsvFileWriterOptions Options = new()
+    {
+        Encoding = new UTF8Encoding(false, true),
+        Delimiter = ',',
+        NewLine = "\r\n",
+        CreateNewAtomically = true,
+        // 入力の再列挙や再出力を避ける。非上書き確定の失敗は呼び出し元へ返す。
+        RetryCount = 0
+    };
 
     public async Task WriteAsync(QueryResult data, string outputPath, CancellationToken token)
     {
-        token.ThrowIfCancellationRequested();
-        string destination = Path.GetFullPath(outputPath);
-        string temporary = Path.Combine(Path.GetDirectoryName(destination)!, "." + Guid.NewGuid().ToString("N") + ".tmp");
-        bool ownsTemporary = false;
+        if (data is null) throw new ArgumentNullException(nameof(data));
+        VerifyFramework();
         try
         {
-            using (var stream = new FileStream(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None, 4096, true))
-            {
-                ownsTemporary = true;
-                using (var writer = new StreamWriter(stream, new System.Text.UTF8Encoding(false, true)))
-                {
-                    writer.NewLine = "\r\n";
-                    await WriteRecord(writer, data.Columns, data.Columns.Count, token).ConfigureAwait(false);
-                    foreach (var row in data.Rows)
-                        await WriteRecord(writer, row.Select(CellValue.Format), data.Columns.Count, token).ConfigureAwait(false);
-                    await writer.FlushAsync().ConfigureAwait(false);
-                }
-            }
-            BeforeCommit?.Invoke();
-            token.ThrowIfCancellationRequested();
-            File.Move(temporary, destination);
-            ownsTemporary = false;
-            // File.Move 成功後は取消を再確認しない。成功済みファイルを後始末で消さない。
-            AfterCommit?.Invoke();
+            await OmniFile.WriteDynamicCsvAsync(outputPath, data.Columns, FormatRows(data, token),
+                Options, token).ConfigureAwait(false);
         }
-        catch (Exception original)
+        catch (CsvFileCleanupException ex)
         {
-            if (ownsTemporary)
-            {
-                try { File.Delete(temporary); }
-                catch (Exception cleanup) when (cleanup is IOException || cleanup is UnauthorizedAccessException)
-                {
-                    // 後始末も失敗した場合は両方の原因を残す。診断せず握り潰すと残存を見落とす。
-                    throw new OperationFailedException("Csv", "CleanupFailed", new AggregateException(original, cleanup));
-                }
-            }
-            if (original is IOException || original is UnauthorizedAccessException || original is System.Text.EncoderFallbackException)
-                throw new OperationFailedException("Csv", "WriteFailed", original);
-            throw;
+            throw TranslateCleanup(ex);
+        }
+        catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException ||
+            ex is EncoderFallbackException)
+        {
+            throw new OperationFailedException("Csv", "WriteFailed", ex);
         }
     }
 
-    private async Task WriteRecord(StreamWriter writer, IEnumerable<string> cells, int columnCount, CancellationToken token)
+    /// <summary>後始末失敗時は元の例外と確定状態を保持し、Coreへ外部ライブラリの型を漏らしません。</summary>
+    internal static OperationFailedException TranslateCleanup(CsvFileCleanupException ex) =>
+        new("Csv", "CleanupFailed", ex, ex.DestinationCommitted);
+
+    private static IEnumerable<IReadOnlyList<string?>> FormatRows(QueryResult data, CancellationToken token)
     {
-        BeforeRecord?.Invoke();
-        bool first = true;
-        foreach (var cell in cells)
+        foreach (var row in data.Rows)
         {
             token.ThrowIfCancellationRequested();
-            if (!first) await writer.WriteAsync(',').ConfigureAwait(false);
-            string escaped = cell;
-            // 1列の空セルは空行と区別する。空行を無視するCSV読込でも行数を保持する。
-            if ((columnCount == 1 && cell.Length == 0) || cell.IndexOfAny(new[] { ',', '"', '\r', '\n' }) >= 0)
-                escaped = "\"" + cell.Replace("\"", "\"\"") + "\"";
-            await writer.WriteAsync(escaped).ConfigureAwait(false);
-            first = false;
+            // QueryResultは上限を検証済み。追加の全行コピーを作らず1行ずつ変換する。
+            yield return row.Select(CellValue.Format).ToArray();
         }
-        await writer.WriteLineAsync().ConfigureAwait(false);
+    }
+
+    private static void VerifyFramework()
+    {
+        var attribute = (TargetFrameworkAttribute?)Attribute.GetCustomAttribute(
+            typeof(OmniFile).Assembly, typeof(TargetFrameworkAttribute));
+        if (attribute?.FrameworkName != ".NETFramework,Version=v4.8")
+            throw new OperationFailedException("Csv", "IncompatibleDependency");
     }
 }
