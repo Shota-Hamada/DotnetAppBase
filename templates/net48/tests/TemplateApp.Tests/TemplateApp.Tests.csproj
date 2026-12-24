@@ -3,5 +3,7 @@
   <ItemGroup>
     <ProjectReference Include="../../src/TemplateApp.Core/TemplateApp.Core.csproj" />
     <ProjectReference Include="../../src/TemplateApp.Infrastructure/TemplateApp.Infrastructure.csproj" />
+    <ProjectReference Include="../../src/TemplateApp.Bootstrap/TemplateApp.Bootstrap.csproj" />
+    <ProjectReference Include="../../src/TemplateApp.Cli/TemplateApp.Cli.csproj" />
   </ItemGroup>
 </Project>

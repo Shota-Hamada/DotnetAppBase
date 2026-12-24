@@ -1,0 +1,9 @@
+{
+  "Environment": "Development",
+  "Adapters": { "QueryExecutor": "Fake" },
+  "Execution": { "TimeoutSeconds": 60 },
+  "Database": {
+    "MaxRows": 10, "MaxColumns": 10, "MaxCellCharacters": 100, "MaxTotalCharacters": 1000,
+    "Connections": { "MainDb": {} }
+  }
+}

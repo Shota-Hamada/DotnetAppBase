@@ -6,7 +6,12 @@ import sys
 
 root = pathlib.Path(__file__).resolve().parents[1]
 dotnet = sys.argv[1] if len(sys.argv) > 1 else "dotnet"
-allowed = {"TemplateApp.Core": set(), "TemplateApp.Infrastructure": {"TemplateApp.Core"}}
+allowed = {
+    "TemplateApp.Core": set(),
+    "TemplateApp.Infrastructure": {"TemplateApp.Core"},
+    "TemplateApp.Bootstrap": {"TemplateApp.Core", "TemplateApp.Infrastructure"},
+    "TemplateApp.Cli": {"TemplateApp.Core", "TemplateApp.Bootstrap"},
+}
 
 def validate(name, references):
     unexpected = set(references) - allowed[name]
@@ -32,7 +37,10 @@ for project in sorted((root / "src").glob("*/*.csproj")):
     framework = {"mscorlib", "System", "System.Core", "System.Data", "System.Drawing",
                  "System.Xml", "System.Xml.Linq", "System.Runtime.Serialization",
                  "System.Numerics", "System.IO.Compression.FileSystem"}
-    if any(item["Identity"] not in framework or item.get("HintPath")
-           for item in items["Reference"]):
+    explicit = [item for item in items["Reference"]
+                if item["Identity"] not in framework or item.get("HintPath")]
+    # ApplicationLoggingはCLIの明示DLL参照だけを許可。実資産の版・許諾は採用検証で確認する。
+    if any(project.stem != "TemplateApp.Cli" or item["Identity"] != "ApplicationLogging"
+           for item in explicit):
         raise ValueError("明示DLL参照を個別確認してください")
     print(f"PASS {project.stem} -> {references}")

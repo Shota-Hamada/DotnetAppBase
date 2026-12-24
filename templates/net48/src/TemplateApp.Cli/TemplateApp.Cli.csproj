@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <AutoGenerateBindingRedirects>true</AutoGenerateBindingRedirects>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../TemplateApp.Core/TemplateApp.Core.csproj" />
+    <ProjectReference Include="../TemplateApp.Bootstrap/TemplateApp.Bootstrap.csproj" />
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="8.0.0" />
+    <PackageReference Include="Microsoft.Extensions.Logging" Version="8.0.0" />
+    <PackageReference Include="NLog" Version="6.2.1" />
+    <PackageReference Include="NLog.Extensions.Logging" Version="6.2.0" />
+    <PackageReference Include="NLog.Targets.Network" Version="6.1.5" />
+    <Reference Include="ApplicationLogging"><HintPath>$(ApplicationLoggingAssemblyPath)</HintPath><Private>true</Private></Reference>
+  </ItemGroup>
+  <!-- DLLを同梱せず、取得元・許諾を確認した消費側が明示する。暗黙の別版への切替を防ぐ。 -->
+  <Target Name="RequireLoggingAsset" BeforeTargets="ResolveReferences">
+    <Error Condition="!Exists('$(ApplicationLoggingAssemblyPath)')" Text="ApplicationLoggingAssemblyPath に検証対象の net48 DLL を指定してください。" />
+  </Target>
+</Project>
