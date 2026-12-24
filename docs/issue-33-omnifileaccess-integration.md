@@ -46,6 +46,6 @@ python tools/check-references.py dotnet
 
 ## 検証と引継ぎ
 
-変更前のInfrastructure試験はヘッダー、特殊文字、1列の空セル、0行、既存ファイル、書込異常、取消、同一パス競合を対象としていた。変更後もバイト一致、非上書き、開始前取消、後からの取消時の完成CSV保持、Barrierによる同時書込開始、CLIの後始末異常分類を検査する。確定境界そのものの決定的注入は上流OmniFileAccessの内部テストで実施済みだが、DotnetAppBase側では上流の内部テストAPIに依存せず、境界直前・直後の取消や実際の削除失敗を決定的には再現できない。これらを本統合の合格済みと扱わない。
+変更前のInfrastructure試験はヘッダー、特殊文字、1列の空セル、0行、既存ファイル、書込異常、取消、同一パス競合を対象としていた。変更後もバイト一致、非上書き、開始前取消、後からの取消時の完成CSV保持、Barrierによる同時書込開始、CLIの後始末異常分類を検査する。公開のCsvFileCleanupExceptionを組み立て、確定前後の例外変換と原因保持も検査する。確定境界そのものの決定的注入は上流OmniFileAccessの内部テストで実施済みだが、DotnetAppBase側では上流の内部テストAPIに依存せず、境界直前・直後の取消や実際の削除失敗を決定的には再現できない。これらを本統合の合格済みと扱わない。
 
-この作業環境には.NET SDK、Windows net48実行環境、許可済みOmniFileAccess/ApplicationLogging DLLがない。Windows実機のビルド、CLI実プロセス、binding redirect、T06、結果メタデータの競合についての変更後実績は未検証である。実行後、テスト件数、stdout/stderr、ログ、実際にロードしたDLLのパス・TFM・SHA-256、binding redirect、残存tmpを記録する。Issue #24にはCSVの業務契約と実DBからの型変換、#25には同じCore契約のGUI通知、#26にはnet10向け中立net8.0資産への参照切替と両版回帰を引き継ぐ。
+この作業環境には.NET SDK、Windows net48実行環境、許可済みOmniFileAccess/ApplicationLogging DLLがない。テンプレートのglobal.jsonはSDK 10.0.405、rollForward=disableを要求する。Windows実機のビルド、CLI実プロセス、binding redirect、T06、結果メタデータの競合についての変更後実績は未検証である。実行後、テスト件数、stdout/stderr、ログ、実際にロードしたDLLのパス・TFM・SHA-256、binding redirect、残存tmpを記録する。Issue #24にはCSVの業務契約と実DBからの型変換、#25には同じCore契約のGUI通知、#26にはnet10向け中立net8.0資産への参照切替と両版回帰を引き継ぐ。

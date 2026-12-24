@@ -1,3 +1,4 @@
+using OmniFileAccess;
 using TemplateApp.Core;
 using TemplateApp.Infrastructure;
 using System.Globalization;
@@ -57,6 +58,22 @@ internal static partial class Program
             Equal("existing", File.ReadAllText(files.Csv));
             Equal(0, Directory.GetFiles(files.Directory, "*.tmp").Length);
         }));
+        Add("T07 確定前後の後始末例外変換", () =>
+        {
+            foreach (bool committed in new[] { false, true })
+            {
+                var original = new OperationCanceledException("取消原因");
+                var cleanup = new IOException("削除原因");
+                var libraryError = new CsvFileCleanupException("temporary", committed, original, cleanup);
+                var mapped = CsvFileExporter.TranslateCleanup(libraryError);
+                Equal("Csv", mapped.Stage);
+                Equal("CleanupFailed", mapped.Code);
+                Equal(committed, mapped.DestinationCommitted);
+                Equal(true, ReferenceEquals(libraryError, mapped.InnerException));
+                Equal(true, ReferenceEquals(original, libraryError.OriginalException));
+                Equal(true, ReferenceEquals(cleanup, libraryError.CleanupException));
+            }
+        });
         Cases.Add(("T07 開始前取消と後始末", async () =>
         {
             using var files = new Files();
