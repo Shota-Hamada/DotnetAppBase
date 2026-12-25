@@ -10,7 +10,6 @@
   <Target Name="RequireOmniFileAccessAsset" BeforeTargets="ResolveReferences">
     <Error Condition="'$(OmniFileAccessAssemblyPath)' == '' or !Exists('$(OmniFileAccessAssemblyPath)')"
            Text="OmniFileAccessAssemblyPath に配布パッケージの net48 DLL を指定してください。" />
-    <Error Condition="'$(OmniFileAccessAssemblyPath)' != '' and $([System.String]::Copy('$(OmniFileAccessAssemblyPath)').Replace('\','/').Contains('/net48/')) != 'True'"
-           Text="OmniFileAccessAssemblyPath には net48 資産を指定してください。" />
+    <!-- 実ファイルのTFMと取得元・SHA-256は tools/verify-dll-assets.ps1 で確認する。 -->
   </Target>
 </Project>
