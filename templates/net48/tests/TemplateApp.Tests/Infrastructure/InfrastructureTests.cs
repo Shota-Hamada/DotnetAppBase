@@ -97,16 +97,20 @@ internal static partial class Program
         {
             using var files = new Files();
             using var barrier = new Barrier(2);
-            async Task<bool> Attempt()
+            async Task<OperationFailedException?> Attempt()
             {
                 // 両処理が同時に同一パスへ書き始める。同期タイムアウトは試験失敗とする。
                 AwaitCompetition(barrier, TimeSpan.FromSeconds(10));
-                try { await new CsvFileExporter().WriteAsync(Result(), files.Csv, default); return true; }
-                catch (OperationFailedException ex) when (ex.Stage == "Csv" && ex.Code == "WriteFailed") { return false; }
+                try { await new CsvFileExporter().WriteAsync(Result(), files.Csv, default); return null; }
+                catch (OperationFailedException ex) { return ex; }
             }
             var results = await Task.WhenAll(Task.Run(Attempt), Task.Run(Attempt));
             Equal(1L, barrier.CurrentPhaseNumber);
-            Equal(1, results.Count(success => success));
+            Equal(1, results.Count(failure => failure is null));
+            var loser = results.Single(failure => failure is not null)!;
+            Equal("Csv", loser.Stage);
+            Equal("WriteFailed", loser.Code);
+            Equal(false, loser.DestinationCommitted);
             Equal("A,B\r\n", File.ReadAllText(files.Csv));
             Equal(0, Directory.GetFiles(files.Directory, "*.tmp").Length);
         }));
