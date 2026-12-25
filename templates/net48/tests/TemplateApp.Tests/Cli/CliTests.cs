@@ -130,8 +130,13 @@ internal static partial class Program
                 var cleanup = new IOException("削除原因");
                 var combined = new AggregateException(cancellation, cleanup);
                 var failure = new OperationFailedException("Csv", "CleanupFailed", combined, committedState);
-                Equal(1, await CommandExecution.RunAsync(_ => throw failure, _ => Task.CompletedTask,
-                    errors, TimeSpan.FromSeconds(1), default));
+                bool notified = false;
+                OperationFailedException? diagnosed = null;
+                Equal(1, await CommandExecution.RunAsync(_ => throw failure,
+                    _ => { notified = true; return Task.CompletedTask; },
+                    errors, TimeSpan.FromSeconds(1), default, ex => diagnosed = ex));
+                Equal(false, notified);
+                Equal(true, ReferenceEquals(failure, diagnosed));
                 Equal(true, errors.ToString().Contains(committedState ? "CSV確定済み・後始末異常" : "CSV未確定・後始末異常"));
                 Equal(false, errors.ToString().Contains("取消原因"));
                 Equal(true, ReferenceEquals(combined, failure.InnerException));
