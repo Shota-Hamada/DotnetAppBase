@@ -6,7 +6,8 @@ namespace TemplateApp.Cli;
 internal static class CommandExecution
 {
     internal static async Task<int> RunAsync(Func<CancellationToken, Task<ExportQueryResult>> action,
-        Func<ExportQueryResult, Task> notify, TextWriter errors, TimeSpan timeout, CancellationToken external)
+        Func<ExportQueryResult, Task> notify, TextWriter errors, TimeSpan timeout, CancellationToken external,
+        Action<OperationFailedException>? cleanupDiagnostic = null)
     {
         using var deadline = new CancellationTokenSource();
         using var linked = CancellationTokenSource.CreateLinkedTokenSource(external, deadline.Token);
@@ -29,6 +30,9 @@ internal static class CommandExecution
         { errors.WriteLine("入力を確認してください。"); return 2; }
         catch (OperationFailedException ex) when (!committed && ex.Stage == "Csv" && ex.Code == "CleanupFailed")
         {
+            // 診断には分類と確定状態だけを渡す。例外全文やパスを無条件に出力しない。
+            try { cleanupDiagnostic?.Invoke(ex); }
+            catch { /* 診断の失敗で終了コードとstderrの分類を変えない。 */ }
             // 確定前の取消も後始末に失敗した場合は例外内に保持し、正常な取消として扱わない。
             errors.WriteLine(ex.DestinationCommitted
                 ? "CSV確定済み・後始末異常。"
