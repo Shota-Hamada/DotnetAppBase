@@ -28,19 +28,7 @@ OmniFileAccessの `CsvFileCleanupException` はInfrastructure内で `OperationFa
 
 OmniFileAccessの許可済み取得方法で PR #35 マージコミットのソースを取得し、上流の `scripts/build-package.ps1` でpackageを作る。net48配布ディレクトリ全体をビルド環境へ用意する。System.Text.Json 8.0.5、System.Text.Encodings.Web、Microsoft.Bcl.AsyncInterfaces、System.Memory、System.Buffers、System.Runtime.CompilerServices.Unsafe、System.Threading.Tasks.Extensionsなどの実行時依存DLLを同梱ディレクトリから実行先へ解決する。CLIの `AutoGenerateBindingRedirects` を維持し、ApplicationLoggingおよびBootstrapのSystem.Text.Json 8.0.5との版競合を実行先で検査する。対応するDLLと依存DLLを許可なくDotnetAppBaseの公開リポジトリへコミットしない。
 
-Windows PowerShell例（`$omniDll` と `$loggingDll` は許可済み配布物の絶対パスに置き換える）。
-
-```powershell
-$omniDll = "C:\validation\OmniFileAccess\package\binaries\net48\OmniFileAccess\OmniFileAccess.dll"
-$loggingDll = "C:\validation\ApplicationLogging\net48\ApplicationLogging.dll"
-Get-FileHash -Algorithm SHA256 $omniDll
-Get-ChildItem (Split-Path $omniDll) -Filter *.dll | Get-FileHash -Algorithm SHA256
-Set-Location templates/net48
-dotnet build TemplateApp.sln "-p:OmniFileAccessAssemblyPath=$omniDll" "-p:ApplicationLoggingAssemblyPath=$loggingDll"
-& ./tests/TemplateApp.Tests/bin/Debug/net48/TemplateApp.Tests.exe
-python tools/test-cli-process.py src/TemplateApp.Cli/bin/Debug/net48/TemplateApp.Cli.exe
-python tools/check-references.py dotnet
-```
+Windowsでの取得物台帳、事前検査、ビルド、全テスト、実プロセスと実行先依存DLLの検査は下記の「Windows net48 必須検証の実行手順」に従う。
 
 `OmniFileAccessAssemblyPath` の未指定・不存在はビルドで拒否する。パス名からTFMは判定しない。事前検査で実アセンブリの `TargetFrameworkAttribute`、公開動的CSV API、取得元とSHA-256を照合し、Adapter実行時にもTFMを確認する。旧APIならビルドまたは事前検査で拒否する。上流の `offline/packages` はソースビルドのNuGetキャッシュであり、実行用DLLの代わりにはならない。DLL直接参照では `package/binaries/net48/OmniFileAccess` 内の依存DLLを実行先に用意する。
 
