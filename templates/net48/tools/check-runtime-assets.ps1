@@ -13,11 +13,14 @@ if (-not (Test-Path -LiteralPath $config -PathType Leaf)) {
 }
 [xml]$xml = Get-Content -LiteralPath $config -Raw -Encoding UTF8
 $redirects = @{}
+$required = @('System.Text.Json', 'System.Text.Encodings.Web', 'Microsoft.Bcl.AsyncInterfaces',
+    'System.Memory', 'System.Buffers', 'System.Runtime.CompilerServices.Unsafe',
+    'System.Threading.Tasks.Extensions')
 foreach ($node in $xml.SelectNodes("//*[local-name()='dependentAssembly']")) {
     $identity = $node.SelectSingleNode("*[local-name()='assemblyIdentity']")
     $redirect = $node.SelectSingleNode("*[local-name()='bindingRedirect']")
     if ($identity -and $redirect) {
-        $redirects[$identity.GetAttribute('name')] = $redirect.GetAttribute('newVersion')
+        $redirects[$identity.GetAttribute('name')] = $redirect
     }
 }
 $entries = @($manifest.OmniFileAccess, $manifest.ApplicationLogging) + @($manifest.dependencies)
@@ -42,10 +45,18 @@ $assemblies = @(
 foreach ($assembly in $assemblies) {
     foreach ($reference in $assembly.GetReferencedAssemblies()) {
         $target = Join-Path $output ($reference.Name + '.dll')
-        if (-not (Test-Path -LiteralPath $target -PathType Leaf)) { continue }
+        if (-not (Test-Path -LiteralPath $target -PathType Leaf)) {
+            if ($required -contains $reference.Name) { throw "実行先に必須依存DLLがありません: $($reference.Name)" }
+            continue
+        }
         $loaded = [Reflection.AssemblyName]::GetAssemblyName($target)
         if ($reference.Version -ne $loaded.Version) {
-            if ($redirects[$reference.Name] -ne $loaded.Version.ToString()) {
+            $redirect = $redirects[$reference.Name]
+            $range = if ($redirect) { $redirect.GetAttribute('oldVersion').Split('-') } else { @() }
+            $minimum = if ($range.Count -ge 1) { [Version]$range[0] } else { [Version]'0.0.0.0' }
+            $maximum = if ($range.Count -eq 2) { [Version]$range[1] } else { $minimum }
+            if (-not $redirect -or $redirect.GetAttribute('newVersion') -ne $loaded.Version.ToString() -or
+                $reference.Version -lt $minimum -or $reference.Version -gt $maximum) {
                 throw "$($assembly.GetName().Name) -> $($reference.Name) の版競合に有効なbinding redirectがありません。"
             }
             Write-Output "PASS redirect $($reference.Name) $($reference.Version) -> $($loaded.Version)"
