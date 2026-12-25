@@ -1,3 +1,4 @@
+using OmniFileAccess;
 using TemplateApp.Core;
 using TemplateApp.Bootstrap;
 using TemplateApp.Cli;
@@ -128,8 +129,8 @@ internal static partial class Program
                 using var errors = new StringWriter();
                 var cancellation = new OperationCanceledException("取消原因");
                 var cleanup = new IOException("削除原因");
-                var combined = new AggregateException(cancellation, cleanup);
-                var failure = new OperationFailedException("Csv", "CleanupFailed", combined, committedState);
+                var libraryError = new CsvFileCleanupException("temporary", committedState, cancellation, cleanup);
+                var failure = CsvFileExporter.TranslateCleanup(libraryError);
                 bool notified = false;
                 OperationFailedException? diagnosed = null;
                 Equal(1, await CommandExecution.RunAsync(_ => throw failure,
@@ -139,7 +140,9 @@ internal static partial class Program
                 Equal(true, ReferenceEquals(failure, diagnosed));
                 Equal(true, errors.ToString().Contains(committedState ? "CSV確定済み・後始末異常" : "CSV未確定・後始末異常"));
                 Equal(false, errors.ToString().Contains("取消原因"));
-                Equal(true, ReferenceEquals(combined, failure.InnerException));
+                Equal(true, ReferenceEquals(libraryError, failure.InnerException));
+                Equal(true, ReferenceEquals(cancellation, libraryError.OriginalException));
+                Equal(true, ReferenceEquals(cleanup, libraryError.CleanupException));
             }));
         Cases.Add(("T13 メタデータ同時出力", async () =>
         {
