@@ -42,10 +42,71 @@ python tools/test-cli-process.py src/TemplateApp.Cli/bin/Debug/net48/TemplateApp
 python tools/check-references.py dotnet
 ```
 
-`OmniFileAccessAssemblyPath` の未指定・不存在・`net48` 以外の配布パスはビルドで拒否し、実行時にもアセンブリの `TargetFrameworkAttribute` を検査する。パスだけで実ファイルの由来や同一性を証明できないため、実物のSHA-256を取得元の記録と照合する。上流の `offline/packages` はソースビルドのNuGetキャッシュであり、実行用DLLの代わりにはならない。DLL直接参照では `package/binaries/net48/OmniFileAccess` 内の依存DLLを実行先に用意する。
+`OmniFileAccessAssemblyPath` の未指定・不存在はビルドで拒否する。パス名からTFMは判定しない。事前検査で実アセンブリの `TargetFrameworkAttribute`、公開動的CSV API、取得元とSHA-256を照合し、Adapter実行時にもTFMを確認する。旧APIならビルドまたは事前検査で拒否する。上流の `offline/packages` はソースビルドのNuGetキャッシュであり、実行用DLLの代わりにはならない。DLL直接参照では `package/binaries/net48/OmniFileAccess` 内の依存DLLを実行先に用意する。
 
 ## 検証と引継ぎ
 
 変更前のInfrastructure試験はヘッダー、特殊文字、1列の空セル、0行、既存ファイル、書込異常、取消、同一パス競合を対象としていた。変更後もバイト一致、非上書き、開始前取消、後からの取消時の完成CSV保持、Barrierによる同時書込開始、CLIの後始末異常分類を検査する。公開のCsvFileCleanupExceptionを組み立て、確定前後の例外変換と原因保持も検査する。確定境界そのものの決定的注入は上流OmniFileAccessの内部テストで実施済みだが、DotnetAppBase側では上流の内部テストAPIに依存せず、境界直前・直後の取消や実際の削除失敗を決定的には再現できない。これらを本統合の合格済みと扱わない。
 
 この作業環境には.NET SDK、Windows net48実行環境、許可済みOmniFileAccess/ApplicationLogging DLLがない。テンプレートのglobal.jsonはSDK 10.0.405、rollForward=disableを要求する。Windows実機のビルド、CLI実プロセス、binding redirect、T06、結果メタデータの競合についての変更後実績は未検証である。実行後、テスト件数、stdout/stderr、ログ、実際にロードしたDLLのパス・TFM・SHA-256、binding redirect、残存tmpを記録する。Issue #24にはCSVの業務契約と実DBからの型変換、#25には同じCore契約のGUI通知、#26にはnet10向け中立net8.0資産への参照切替と両版回帰を引き継ぐ。
+
+## レビュー指摘に対する検証境界
+
+OmniFileAccess側は確定直前・直後の取消、削除失敗、二重障害と確定状態を内部テストで決定的に検査する。DotnetAppBase側は公開APIだけを使い、T06で同一パスの実並行出力の成功1件、失敗側の `Csv/WriteFailed` と未確定状態、完成CSVのバイト列と一時ファイル残存0件を検査する。開始前取消と後始末異常は別試験とする。公開 `CsvFileCleanupException` の変換からCLI終了1、stderr分類、成功通知なしまでを検査する。任意の削除失敗を本リポジトリから注入する仕組みは追加しない。
+
+結果メタデータはCLIの `ResultPresenter` が所有する。既存ファイルの保護に加え、同一パスへの同時出力で成功1件、失敗1件、完成内容1件分、stdout空、一時ファイル残存0件を試験する。CSVとメタデータの確定方式を同一の実装として扱わない。
+
+後始末異常のCLI診断はApplicationLoggingへ `Stage`、`Code`、`DestinationCommitted` だけを記録する。元例外、例外全文、出力パスは無条件にログへ渡さない。stderrは既存の安全な固定文言、stdoutは成功結果専用、終了コードは1を維持する。診断自体が失敗しても終了コードとstderrの分類を変えない。
+
+## Windows net48 必須検証の実行手順
+
+現Cloud環境はLinuxで.NET SDK、Windows net48ランタイム、承認済みDLLがないため、以下は未実施である。Windows 10/11またはWindows Server、.NET Framework 4.8、SDK 10.0.405、Windows PowerShell 5.1、Python 3を用意する。OmniFileAccess PR #35マージコミット `83458bb4ec56b088040c23528c2a5fd70be2a3aa` から許可された方法でnet48配布ディレクトリを取得する。ApplicationLoggingは利用許可済みのnet48配布物を取得する。配布物の出所、使用・再配布条件、依存DLLの出所を人が確認する。
+
+公開リポジトリにDLLを追加せず、検証端末内に次の台帳を作る。各 `sha256` には `Get-FileHash -Algorithm SHA256` の実測値を記入する。`dependencies` には両配布物の実行時DLLを全て列挙する。台帳と実ファイルを検証記録として保管する。
+
+```json
+{
+  "OmniFileAccess": {
+    "path": "OmniFileAccess/package/binaries/net48/OmniFileAccess/OmniFileAccess.dll",
+    "sha256": "<実測SHA-256>",
+    "source": "Shota-Hamada/OmniFileAccess@83458bb4ec56b088040c23528c2a5fd70be2a3aa",
+    "usage": "<確認した利用・再配布条件>"
+  },
+  "ApplicationLogging": {
+    "path": "ApplicationLogging/net48/ApplicationLogging.dll",
+    "sha256": "<実測SHA-256>",
+    "source": "<承認済み取得元とコミットまたは配布識別子>",
+    "usage": "<確認した利用・再配布条件>"
+  },
+  "dependencies": [
+    {
+      "path": "<依存DLLの台帳からの相対パス>",
+      "sha256": "<実測SHA-256>",
+      "source": "<取得元と版>",
+      "usage": "<確認した利用・再配布条件>"
+    }
+  ]
+}
+```
+
+PowerShellでPR #34のチェックアウトを開き、次を実行する。`verify-dll-assets.ps1` は実ファイルのアセンブリ名、TFM、新しい動的CSV API、ハッシュと台帳の記入を検査する。出力する `REF` を台帳の依存DLLと照合する。
+
+```powershell
+$repo = "C:\validation\DotnetAppBase"
+$manifest = "C:\validation\assets.json"
+$assets = Get-Content $manifest -Raw | ConvertFrom-Json
+$omniDll = Join-Path (Split-Path $manifest) $assets.OmniFileAccess.path
+$loggingDll = Join-Path (Split-Path $manifest) $assets.ApplicationLogging.path
+Set-Location "$repo\templates\net48"
+.\tools\verify-dll-assets.ps1 -ManifestPath $manifest
+dotnet --info
+dotnet build TemplateApp.sln "-p:OmniFileAccessAssemblyPath=$omniDll" "-p:ApplicationLoggingAssemblyPath=$loggingDll"
+& .\tests\TemplateApp.Tests\bin\Debug\net48\TemplateApp.Tests.exe
+python .\tools\test-cli-process.py .\src\TemplateApp.Cli\bin\Debug\net48\TemplateApp.Cli.exe
+python .\tools\check-references.py dotnet
+.\tools\check-runtime-assets.ps1 -ManifestPath $manifest -CliExe .\src\TemplateApp.Cli\bin\Debug\net48\TemplateApp.Cli.exe
+```
+
+失敗したコマンド以降は合格として記録しない。単体・結合テストの全件数と失敗件数、T06、メタデータ同時出力、CLIの0/1/2/124/130とstdout/stderr・ログの分離、完成CSVと既存ファイル、一時ファイル残存を記録する。`check-runtime-assets.ps1` はCLI実行先の実DLLハッシュを台帳と比較し、CLI・Bootstrap・OmniFileAccess・ApplicationLoggingが参照するDLLのアセンブリ版とbinding redirectを検査する。特にSystem.Text.Jsonとその依存DLLを確認する。実プロセス実行の成功だけで、別の端末や完全オフライン配置の成功を推定しない。
+
+負例は隔離した台帳とDLLコピーで検査する。`OmniFileAccessAssemblyPath` の未指定・不存在はビルド失敗を確認する。実DLLをnet8.0資産に差し替え、台帳ハッシュをその実測値に更新した場合は事前検査のTFM拒否を確認する。旧APIのDLLを同様に指定した場合はAPI拒否を確認する。DLLの名前・ハッシュが台帳と違う場合の拒否も確認する。各負例は新しいPowerShellプロセスで実行し、元の台帳と配布物を変更しない。
