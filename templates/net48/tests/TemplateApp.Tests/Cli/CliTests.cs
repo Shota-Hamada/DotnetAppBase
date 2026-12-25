@@ -136,6 +136,34 @@ internal static partial class Program
                 Equal(false, errors.ToString().Contains("取消原因"));
                 Equal(true, ReferenceEquals(combined, failure.InnerException));
             }));
+        Cases.Add(("T13 メタデータ同時出力", async () =>
+        {
+            using var files = new Files();
+            string output = Path.Combine(files.Directory, "result.json");
+            var args = CliArguments.Parse(new[] { "sql-export", "--db", "db", "--sql", files.Sql,
+                "--csv", files.Csv, "--output", output, "--format", "json" });
+            using var stdout = new StringWriter();
+            using var barrier = new Barrier(2);
+            async Task<Exception?> Attempt(string csvPath)
+            {
+                AwaitCompetition(barrier, TimeSpan.FromSeconds(10));
+                try
+                {
+                    await ResultPresenter.WriteAsync(new ExportQueryResult(csvPath, 1), args, stdout);
+                    return null;
+                }
+                catch (IOException ex) { return ex; }
+            }
+            var results = await Task.WhenAll(Task.Run(() => Attempt("first.csv")),
+                Task.Run(() => Attempt("second.csv")));
+            Equal(1, results.Count(error => error is null));
+            Equal(1, results.Count(error => error is IOException));
+            string saved = File.ReadAllText(output);
+            Equal(true, saved.Contains("first.csv") || saved.Contains("second.csv"));
+            Equal(false, saved.Contains("first.csv") && saved.Contains("second.csv"));
+            Equal("", stdout.ToString());
+            Equal(0, Directory.GetFiles(files.Directory, "*.tmp").Length);
+        }));
         Cases.Add(("T13 メタデータ既存保持", async () =>
         {
             using var files = new Files();
