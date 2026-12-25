@@ -1,5 +1,6 @@
 using OmniFileAccess;
 using TemplateApp.Core;
+using TemplateApp.Infrastructure;
 using TemplateApp.Bootstrap;
 using TemplateApp.Cli;
 using Microsoft.Extensions.DependencyInjection;
