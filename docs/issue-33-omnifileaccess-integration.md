@@ -105,14 +105,14 @@ python .\tools\check-references.py dotnet
 
 | 項目 | 実測 |
 | --- | --- |
-| DotnetAppBase | `main` 基点 `9433ecb6a332e09bb90f80dff8557f030564caa7`。検証開始時のPR #34 head `c57a0783f990938ae4dc288b9bcee0499b505504`、第1回修正後 `89cbcccd6858c4ef9e079ff0e4c0a955ffe30881`。両時点でMacとWindowsのコミット一致を確認。最終修正も同一コミットの隔離チェックアウトで再検証 |
+| DotnetAppBase | `main` 基点 `9433ecb6a332e09bb90f80dff8557f030564caa7`。検証開始時のPR #34 head `c57a0783f990938ae4dc288b9bcee0499b505504`、第1回修正後 `89cbcccd6858c4ef9e079ff0e4c0a955ffe30881`、最終ソース修正後 `d15211362e8bf91232c5d945977db0d603e6502b`。各検証対象でMacとWindowsのコミット一致を確認 |
 | Windows | Windows 10系 build 19045、Windows PowerShell 5.1.19041.6392、.NET Framework v4 Full Version `4.8.09037` / Release `533325`、net48参照アセンブリあり |
 | ビルド | WindowsのVisual Studio 2022 Community MSBuild 17.14.23。SDK 8.0.425 / 9.0.305は既設。SDK 10.0.405を許可後にIssue専用領域へZIP展開し、`global.json` 配下で選択を確認 |
 | Python・Git | Python 3.12.7を許可後に同じ隔離領域へ展開。Git 2.46.0.windows.1 |
 | 復元 | WindowsからGitHub・NuGetへの接続不可。Macで取得した150個のnupkgをSHA-256照合後に隔離ローカルフィードへ展開し、`--source` で復元。Windowsの既存NuGet設定・キャッシュは変更していない |
 | 検証領域 | ユーザー一時領域内のIssue専用ディレクトリ。既存の開発・検証資産は上書きしていない |
 
-WindowsからGitHubへ接続できなかったため、MacでGit bundleを作って転送した。開始時bundleのSHA-256は転送前後で `45a19f30049242b3bfed3376be05dd1d29975a60c94f73e990b2bfa723d645d6`、第1回修正後bundleは `7721a61ffadac8475d36d52f4cfffa8518abbaa544ad80107cd027783390f161` で一致した。接続情報と端末固有パスは公開記録に含めない。
+WindowsからGitHubへ接続できなかったため、MacでGit bundleを作って転送した。開始時bundleのSHA-256は転送前後で `45a19f30049242b3bfed3376be05dd1d29975a60c94f73e990b2bfa723d645d6`、第1回修正後bundleは `7721a61ffadac8475d36d52f4cfffa8518abbaa544ad80107cd027783390f161`、最終ソース修正後bundleは `35b65e63d72e365899d5426ed2c9e447a4d263f1dddbc0c43fb8f74ab1cbc3d0` で一致した。接続情報と端末固有パスは公開記録に含めない。
 
 公式配布物の検査値は、Microsoft SDK 10.0.405 Windows x64 ZIPのSHA-512 `0f6f74b00a3a610520f722ae54ef00fdd5039df797eae23f42ed705a0d7d156759ca4aedbf888f5039d60d75e9a547e330e03e3f73a567a06c519fb09237c282`、Python 3.12.7 Windows embeddable x64 ZIPの公式MD5 `4c0a5a44d4ca1d0bc76fe08ea8b76adc`。両ZIPは展開テストを通過し、Windowsへの転送ハッシュも一致した。
 
@@ -175,8 +175,8 @@ Set-Location '<隔離領域>\DotnetAppBase\templates\net48'
 | `verify-dll-assets.ps1` | 本体2件・依存20件のハッシュ、TFM、新APIと台帳の一致 | 22件通過 | 合格 |
 | `dotnet restore TemplateApp.sln` | 隔離ローカルフィードから復元 | 5プロジェクト復元、終了0 | 合格 |
 | `dotnet build TemplateApp.sln --no-restore` | net48、警告0・エラー0 | 5プロジェクト生成、警告0・エラー0 | 合格 |
-| 全単体・結合テスト | 全件成功 | 74件成功・失敗0。追加5回の反復も毎回74件成功・失敗0。計6回、444件成功 | 合格 |
-| T06実並行競合・T13メタデータ同時出力 | 毎回、同一パス成功1件・失敗1件、既存ファイル保持、完成内容正常、tmp残存0 | 74件の試験内で両試験を計6回通過。T06失敗側は `Csv/WriteFailed`、`DestinationCommitted=false` | 合格 |
+| 全単体・結合テスト | 全件成功 | 74件成功・失敗0。追加5回の反復と最終ソースコミットでの再実行も毎回74件成功・失敗0。計7回、518件成功 | 合格 |
+| T06実並行競合・T13メタデータ同時出力 | 毎回、同一パス成功1件・失敗1件、既存ファイル保持、完成内容正常、tmp残存0 | 74件の試験内で両試験を計7回通過。T06失敗側は `Csv/WriteFailed`、`DestinationCommitted=false` | 合格 |
 | `test-cli-process.py` | 実プロセスの入出力・ログ・CSVを検査 | 修正後13件成功・失敗0。終了コード0/1/2、stdout/stderr分離、既存CSVと結果メタデータ保持、最終JSONLマーカー、秘密文字列非出力を確認 | 合格 |
 | 終了コード124/130 | 取消・期限を分類 | `CommandExecution` のnet48試験で各分類を通過。CLI実プロセスからの強制取消・期限注入は未実施 | 単体試験は合格、実プロセスは未実施 |
 | `check-references.py` | 許可参照だけ | Core・Infrastructure・Bootstrap・Cliの4件通過、禁止参照の負例も通過 | 合格 |
