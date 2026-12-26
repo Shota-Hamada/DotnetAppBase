@@ -31,10 +31,16 @@ function Test-Asset($entry, [string]$name) {
     if ($identity.Name -ne $name) {
         throw "$name のアセンブリ名が一致しません: $($identity.Name)"
     }
-    $assembly = [Reflection.Assembly]::LoadFrom($path)
-    $tfmAttribute = $assembly.GetCustomAttributesData() |
-        Where-Object { $_.AttributeType.FullName -eq 'System.Runtime.Versioning.TargetFrameworkAttribute' } |
-        Select-Object -First 1
+    try {
+        $assembly = [Reflection.Assembly]::LoadFrom($path)
+        $tfmAttribute = $assembly.GetCustomAttributesData() |
+            Where-Object { $_.AttributeType.FullName -eq 'System.Runtime.Versioning.TargetFrameworkAttribute' } |
+            Select-Object -First 1
+    }
+    catch {
+        # net48で属性を読めないDLLは対象TFMとして受け入れない。
+        throw "$name の実アセンブリTFMを確認できません。net48資産と依存DLLを確認してください。"
+    }
     $tfm = if ($tfmAttribute) { [string]$tfmAttribute.ConstructorArguments[0].Value } else { '' }
     if ($tfm -ne '.NETFramework,Version=v4.8') {
         throw "$name の実アセンブリTFMがnet48ではありません: $tfm"

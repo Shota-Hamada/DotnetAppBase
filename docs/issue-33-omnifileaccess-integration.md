@@ -99,44 +99,101 @@ python .\tools\check-references.py dotnet
 
 負例は隔離した台帳とDLLコピーで検査する。`OmniFileAccessAssemblyPath` の未指定・不存在はビルド失敗を確認する。実DLLをnet8.0資産に差し替え、台帳ハッシュをその実測値に更新した場合は事前検査のTFM拒否を確認する。旧APIのDLLを同様に指定した場合はAPI拒否を確認する。DLLの名前・ハッシュが台帳と違う場合の拒否も確認する。各負例は新しいPowerShellプロセスで実行し、元の台帳と配布物を変更しない。
 
-## Windows実機検証記録（2026-12-26、環境・利用条件の確認待ち）
+## Windows実機検証記録（2026-12-26）
 
-### 対象と環境
+### 実行環境と検証対象
 
-| 項目 | 実測・状態 |
+| 項目 | 実測 |
 | --- | --- |
-| DotnetAppBase | `main` 基点 `9433ecb6a332e09bb90f80dff8557f030564caa7`、検証開始時のPR #34 head `c57a0783f990938ae4dc288b9bcee0499b505504`。MacとWindowsの隔離チェックアウトで当該SHAが一致し、Windows側の作業ツリーはクリーンだった |
-| OS・PowerShell | Windows 10系、OS build 19045、Windows PowerShell 5.1.19041.6392 |
-| .NET Framework | v4 Full registry Release `533325`、Version `4.8.09037`。net48参照アセンブリとランタイムのファイルを確認 |
-| ビルド環境 | Visual Studio 2022 CommunityのMSBuild 17.14.23、dotnet SDK 8.0.425 / 9.0.305。要求SDK 10.0.405は未導入 |
-| Python・Git | Python 3は実行不可（WindowsAppsのコマンドエイリアスのみ）。Git 2.46.0.windows.1 |
-| NuGet | nuget.org と Visual Studio Offline Packages が有効な設定。実復元とネットワーク到達は未検証 |
-| 検証領域 | Windowsのユーザー一時領域にIssue専用ディレクトリを新規作成できた。既存の検証資産は変更していない |
+| DotnetAppBase | `main` 基点 `9433ecb6a332e09bb90f80dff8557f030564caa7`。検証開始時のPR #34 head `c57a0783f990938ae4dc288b9bcee0499b505504`、第1回修正後 `89cbcccd6858c4ef9e079ff0e4c0a955ffe30881`。両時点でMacとWindowsのコミット一致を確認。最終修正も同一コミットの隔離チェックアウトで再検証 |
+| Windows | Windows 10系 build 19045、Windows PowerShell 5.1.19041.6392、.NET Framework v4 Full Version `4.8.09037` / Release `533325`、net48参照アセンブリあり |
+| ビルド | WindowsのVisual Studio 2022 Community MSBuild 17.14.23。SDK 8.0.425 / 9.0.305は既設。SDK 10.0.405を許可後にIssue専用領域へZIP展開し、`global.json` 配下で選択を確認 |
+| Python・Git | Python 3.12.7を許可後に同じ隔離領域へ展開。Git 2.46.0.windows.1 |
+| 復元 | WindowsからGitHub・NuGetへの接続不可。Macで取得した150個のnupkgをSHA-256照合後に隔離ローカルフィードへ展開し、`--source` で復元。Windowsの既存NuGet設定・キャッシュは変更していない |
+| 検証領域 | ユーザー一時領域内のIssue専用ディレクトリ。既存の開発・検証資産は上書きしていない |
 
-WindowsからGitHubへの接続は失敗したため、MacのPR headからGit bundleを生成してSSHで転送した。転送前後のbundle SHA-256は `45a19f30049242b3bfed3376be05dd1d29975a60c94f73e990b2bfa723d645d6` で一致し、Windowsでbundleからチェックアウトしたコミットを照合した。秘密情報や端末固有の接続先・パスは本書に記録しない。
+WindowsからGitHubへ接続できなかったため、MacでGit bundleを作って転送した。開始時bundleのSHA-256は転送前後で `45a19f30049242b3bfed3376be05dd1d29975a60c94f73e990b2bfa723d645d6`、第1回修正後bundleは `7721a61ffadac8475d36d52f4cfffa8518abbaa544ad80107cd027783390f161` で一致した。接続情報と端末固有パスは公開記録に含めない。
 
-環境調査ではWindows PowerShellから `dotnet --list-sdks`、`dotnet nuget list source`、`git --version`、`Get-Command python,python3,py -All`、`Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\NET Framework Setup\NDP\v4\Full'`、`Test-Path`（net48参照アセンブリとランタイム）を実行した。Windowsの隔離チェックアウトで `git rev-parse HEAD` と `git status --porcelain=v1`、`templates/net48` 内で `dotnet --version` を実行した。PowerShell構文確認には `[System.Management.Automation.Language.Parser]::ParseFile` を各スクリプトへ適用し、文字コード切り分けには `[IO.File]::ReadAllText($path, [Text.Encoding]::UTF8)` と `Parser.ParseInput` を使用した。
+公式配布物の検査値は、Microsoft SDK 10.0.405 Windows x64 ZIPのSHA-512 `0f6f74b00a3a610520f722ae54ef00fdd5039df797eae23f42ed705a0d7d156759ca4aedbf888f5039d60d75e9a547e330e03e3f73a567a06c519fb09237c282`、Python 3.12.7 Windows embeddable x64 ZIPの公式MD5 `4c0a5a44d4ca1d0bc76fe08ea8b76adc`。両ZIPは展開テストを通過し、Windowsへの転送ハッシュも一致した。
 
-### 外部ライブラリと利用条件
+### 外部ライブラリと依存DLL
 
-| ライブラリ | 取得元として確認したコミット | DLL・依存DLLのTFM／アセンブリ版／SHA-256 | 利用・再配布条件 |
+今回の検証用ローカル利用は人から許可された。両リポジトリの指定コミットのツリーにはLICENSE/COPYING/NOTICEがない。公開再配布条件は未提示のため、DLLはDotnetAppBaseのGitへ追加せず、再配布もしていない。OmniFileAccessとApplicationLoggingはMacのSDK 8.0.425で、各上流の `scripts/build-package.ps1 -SkipTests` を使い正式なnet48配布ディレクトリを生成した。OmniFileAccessは警告0・エラー0、ApplicationLoggingは既存CS8604警告1・エラー0。上流テストをMacで実施したとは扱わない。ApplicationLogging PR #50の既報はnet48クロスビルドまでで、Windows net48実行は未実施だった。
+
+| ライブラリ | 取得元コミット | TFM | アセンブリ版 | Windows実物SHA-256 | 利用・再配布 |
+| --- | --- | --- | --- | --- | --- |
+| OmniFileAccess | `83458bb4ec56b088040c23528c2a5fd70be2a3aa`（PR #35マージ） | `.NETFramework,Version=v4.8` | `1.0.0.0` | `9f6bef3ae686d32beca9888c18c069212f96845a0393139f526b9f60cb9912bf` | 隔離検証での利用を許可。公開再配布条件は未確認 |
+| ApplicationLogging | `13ffdcb85046cd18e1e486e6f9cc27be9a6233e4`（PR #50マージ） | `.NETFramework,Version=v4.8` | `1.0.0.0` | `ec8c28a0b5410e19a1756400fdd742e69c9371da0ba61a1f79f37517d7c61b02` | 隔離検証での利用を許可。公開再配布条件は未確認 |
+
+依存DLLは配布ディレクトリから20件を列挙した。共通する9件は両配布物で同一ハッシュだった。下表のSHA-256とアセンブリ版はWindowsの実ファイルから取得した。ライセンス列はNuGetのnuspecに記された式または旧 `licenseUrl` であり、公開再配布の判断は別途必要である。
+
+| NuGet取得元・版 | アセンブリ版 | SHA-256 | nuspecのライセンス表記 |
 | --- | --- | --- | --- |
-| OmniFileAccess | PR #35マージ `83458bb4ec56b088040c23528c2a5fd70be2a3aa` | 実物未取得・未測定 | 当該ツリーにLICENSE/COPYING/NOTICEなし。確認待ち |
-| ApplicationLogging | PR #50マージ `13ffdcb85046cd18e1e486e6f9cc27be9a6233e4`。PR #50のnet48はクロスビルドまででWindows実行は未実施 | 実物未取得・未測定 | 当該ツリーにLICENSE/COPYING/NOTICEなし。確認待ち |
+| Microsoft.Bcl.AsyncInterfaces@8.0.0 | 8.0.0.0 | `80678203bd0203a6594f4e330b22543c0de5059382bb1c9334b7868b8f31b1bc` | license=MIT |
+| Microsoft.Extensions.Configuration.Abstractions@8.0.0 | 8.0.0.0 | `47bcc0dd74ab89d355309b86aa9bc4da05b250a7d3ae558e424bbb85588d2e95` | license=MIT |
+| Microsoft.Extensions.DependencyInjection.Abstractions@8.0.0 | 8.0.0.0 | `c5a119ec89471194b505140fba13001fa05f81c4b4725b80bb63ccb4e1408c1e` | license=MIT |
+| Microsoft.Extensions.DependencyInjection@8.0.0 | 8.0.0.0 | `18b39777ee45220217459641991ab700bc9253acaf0940cf6e017e9392b43698` | license=MIT |
+| Microsoft.Extensions.Logging.Abstractions@8.0.0 | 8.0.0.0 | `5907c585797617c998df0953d2a05d334a9d80f04a5c0bc20377725327e3355d` | license=MIT |
+| Microsoft.Extensions.Logging@8.0.0 | 8.0.0.0 | `c7756fe1d2641d905a61d11ccdda2acc94c3379a81ba5a280aaf4c1fe4f289ab` | license=MIT |
+| Microsoft.Extensions.Options@8.0.0 | 8.0.0.0 | `854f50bfd46336b9a7a0a8803e608d53874cb2e5e1cb7f0ff78865395ad87ef4` | license=MIT |
+| Microsoft.Extensions.Primitives@8.0.0 | 8.0.0.0 | `3c6ea55594433e2f0340227bd1588fbab1ba8a10c99319b528cc5573259340cb` | license=MIT |
+| NLog.Extensions.Logging@6.2.0 | 6.0.0.0 | `cd0235f03de73fb6a67db937493a1a24dd4e02c436d96d59217fc0005dee4ed1` | license=BSD-2-Clause |
+| NLog.Targets.Network@6.1.5 | 6.0.0.0 | `9560b7c879dd5eadba43b772136cb1750419238be59fa0acf2fa0d0cd7f2339b` | license=BSD-3-Clause |
+| NLog@6.2.1 | 6.0.0.0 | `2b7d5e7b8ce533002ba08b8aa3667e72a32bc41abc56ffd9d50d4b9287816a9e` | license=BSD-3-Clause |
+| System.Buffers@4.5.1 | 4.0.3.0 | `accccfbe45d9f08ffeed9916e37b33e98c65be012cfff6e7fa7b67210ce1fefb` | licenseUrl=https://github.com/dotnet/corefx/blob/master/LICENSE.TXT |
+| System.Diagnostics.DiagnosticSource@8.0.0 | 8.0.0.0 | `c8a5ca93d8e40dafd48759226f70f90af8ccbc3a8df45d4e6fd5dc5626b05ab9` | license=MIT |
+| System.Memory@4.5.5 | 4.0.1.2 | `bf3fb84664f4097f1a8a9bc71a51dcf8cf1a905d4080a4d290da1730866e856f` | licenseUrl=https://github.com/dotnet/corefx/blob/master/LICENSE.TXT |
+| System.Numerics.Vectors@4.5.0 | 4.1.4.0 | `1d3ef8698281e7cf7371d1554afef5872b39f96c26da772210a33da041ba1183` | licenseUrl=https://github.com/dotnet/corefx/blob/master/LICENSE.TXT |
+| System.Runtime.CompilerServices.Unsafe@6.0.0 | 6.0.0.0 | `37768488e8ef45729bc7d9a2677633c6450042975bb96516e186da6cb9cd0dcf` | license=MIT |
+| System.Text.Encodings.Web@8.0.0 | 8.0.0.0 | `e9c4f5eed186cb129c527c4b8d67d163ea2f2396e9d8b96e30b5e7c12203ce84` | license=MIT |
+| System.Text.Json@8.0.5 | 8.0.0.5 | `86c3f263ae9b4469ab1266c80471087082447eb4a38e6b97bf5e84de15c07a1d` | license=MIT |
+| System.Threading.Tasks.Extensions@4.5.4 | 4.2.0.1 | `4f81ffd0dc7204db75afc35ea4291769b07c440592f28894260eea76626a23c6` | licenseUrl=https://github.com/dotnet/corefx/blob/master/LICENSE.TXT |
+| System.ValueTuple@4.5.0 | 4.0.3.0 | `e905d102585b22c6df04f219af5cbdbfa7bc165979e9788b62df6dcc165e10f4` | licenseUrl=https://github.com/dotnet/corefx/blob/master/LICENSE.TXT |
 
-各コミットのGitツリーを再帰的に調べたが、利用・再配布条件を示すファイルは見つからなかった。利用条件の確認前にDLLのビルド・取得・配置・使用を進めない。依存DLLの取得元、版、SHA-256も実物取得後に台帳へ記録する。
+### 実行コマンドと結果
 
-### 実行結果と修正
+Windowsの隔離チェックアウトで以下を実行した。`<隔離領域>` は公開記録で実パスを伏せた表記であり、DLLパスは同領域の上流配布ディレクトリを指す。PowerShellスクリプトには端末設定を変更しないプロセス限定の `-ExecutionPolicy Bypass` を用いた。
 
-| 確認・コマンド | 期待値 | 実測 | 判定 |
+```powershell
+$dotnet = '<隔離領域>\sdk10\dotnet.exe'
+$python = '<隔離領域>\python312\python.exe'
+$manifest = '<隔離領域>\assets.json'
+$omniDll = '<隔離領域>\omni-package\binaries\net48\OmniFileAccess\OmniFileAccess.dll'
+$loggingDll = '<隔離領域>\logging-package\binaries\net48\ApplicationLogging\ApplicationLogging.dll'
+Set-Location '<隔離領域>\DotnetAppBase\templates\net48'
+.\tools\verify-dll-assets.ps1 -ManifestPath $manifest
+& $dotnet restore TemplateApp.sln --source '<隔離領域>\feed' '-p:NuGetAudit=false' "-p:OmniFileAccessAssemblyPath=$omniDll" "-p:ApplicationLoggingAssemblyPath=$loggingDll"
+& $dotnet build TemplateApp.sln --no-restore "-p:OmniFileAccessAssemblyPath=$omniDll" "-p:ApplicationLoggingAssemblyPath=$loggingDll"
+& .\tests\TemplateApp.Tests\bin\Debug\net48\TemplateApp.Tests.exe
+& $python .\tools\test-cli-process.py .\src\TemplateApp.Cli\bin\Debug\net48\TemplateApp.Cli.exe
+& $python .\tools\check-references.py $dotnet
+.\tools\check-runtime-assets.ps1 -ManifestPath $manifest -CliExe .\src\TemplateApp.Cli\bin\Debug\net48\TemplateApp.Cli.exe
+```
+
+| 対象 | 期待値 | 実測 | 判定 |
 | --- | --- | --- | --- |
-| Mac/Windows `git rev-parse HEAD` | 同じPR head SHA | 両方 `c57a0783f990938ae4dc288b9bcee0499b505504` | 合格 |
-| Windowsで `dotnet --version`（`templates/net48` 内） | `10.0.405` | `global.json` に合うSDKがないため起動不可 | 不合格（環境不足） |
-| Windows PowerShell 5.1の `Parser.ParseFile`（変更前の2スクリプト） | 構文エラー0 | `verify-dll-assets.ps1` 3件、`check-runtime-assets.ps1` 6件 | 不合格 |
-| Windows PowerShell 5.1の `Parser.ParseFile`（UTF-8 BOM追加後の隔離コピー） | 構文エラー0 | 2ファイルとも0件 | 合格 |
-| `verify-dll-assets.ps1`、`TemplateApp.sln`ビルド、全単体・結合テスト、`test-cli-process.py`、`check-references.py`、`check-runtime-assets.ps1`、binding redirect実動作 | Windows net48で全件成功 | DLL利用条件、SDK 10.0.405、Python 3の確認待ち。試験総件数・成功件数・失敗件数は未取得 | 未実施 |
-| CSV契約・T06反復・メタデータ並行出力・CLI 0/1/2/124/130・最終ログとFlush | 各契約どおり | 実行試験は未着手。成功・失敗・一時ファイル件数は未取得 | 未実施 |
+| `verify-dll-assets.ps1` | 本体2件・依存20件のハッシュ、TFM、新APIと台帳の一致 | 22件通過 | 合格 |
+| `dotnet restore TemplateApp.sln` | 隔離ローカルフィードから復元 | 5プロジェクト復元、終了0 | 合格 |
+| `dotnet build TemplateApp.sln --no-restore` | net48、警告0・エラー0 | 5プロジェクト生成、警告0・エラー0 | 合格 |
+| 全単体・結合テスト | 全件成功 | 74件成功・失敗0。追加5回の反復も毎回74件成功・失敗0。計6回、444件成功 | 合格 |
+| T06実並行競合・T13メタデータ同時出力 | 毎回、同一パス成功1件・失敗1件、既存ファイル保持、完成内容正常、tmp残存0 | 74件の試験内で両試験を計6回通過。T06失敗側は `Csv/WriteFailed`、`DestinationCommitted=false` | 合格 |
+| `test-cli-process.py` | 実プロセスの入出力・ログ・CSVを検査 | 修正後13件成功・失敗0。終了コード0/1/2、stdout/stderr分離、既存CSVと結果メタデータ保持、最終JSONLマーカー、秘密文字列非出力を確認 | 合格 |
+| 終了コード124/130 | 取消・期限を分類 | `CommandExecution` のnet48試験で各分類を通過。CLI実プロセスからの強制取消・期限注入は未実施 | 単体試験は合格、実プロセスは未実施 |
+| `check-references.py` | 許可参照だけ | Core・Infrastructure・Bootstrap・Cliの4件通過、禁止参照の負例も通過 | 合格 |
+| `check-runtime-assets.ps1` | 実行先ハッシュ、依存版、binding redirect一致 | 42項目通過。CLI実行先configに `System.Runtime.CompilerServices.Unsafe` の `0.0.0.0-6.0.0.0 → 6.0.0.0` が1件。`System.Text.Json` 実アセンブリ版 `8.0.0.5` | 合格 |
+| DLL負例 | ハッシュ違い、不存在、net8.0資産、旧APIを拒否 | 4種類を隔離台帳・独立PowerShellプロセスで拒否。旧APIは `b550ca628859f0e0f4c0e6da11407fe0aedc835b` のnet48 DLL | 合格 |
+| DLL未指定ビルド負例 | `OmniFileAccessAssemblyPath` 未指定を拒否 | build終了1、指定不足を報告 | 合格 |
 
-発見した問題は、PowerShell 5.1がBOMなしUTF-8の日本語文字列を誤読し、検証スクリプトを構文解析できないこと。2本のスクリプトにUTF-8 BOMを追加した。`Parser.ParseInput`へUTF-8指定で渡した場合は変更前から両方エラー0件だったため、コード構文ではなくファイルの文字コード判定が原因である。検証スクリプトの実機再解析は2件中2件成功、失敗0件。DLLを要する本体試験の総件数は実行前のため記録できない。
+CSVのUTF-8 BOMなし、CRLF、引用符・特殊文字、1列空セル、0行ヘッダー、非上書き、取消、書込異常後のtmp削除は上記74件中のT04/T06/T07試験で実測した。CSV確定後の通知失敗と後始末分類はT09、結果メタデータの非上書きと同時出力はT13、CLIの最終ログとFlushは13件の実プロセス試験で確認した。完成CSVを削除・再出力する処理は行っていない。
 
-現時点ではCSV生成、競合、CLI、ログ、binding redirectのWindows net48合否を判断できない。Issue #24へ進む条件であるCSV統合の必須試験が未了のため、移行は保留する。PR #34はDraftを維持し、人による最終レビューと利用条件の確認を待つ。
+### 発見した問題と修正
+
+1. Windows PowerShell 5.1はBOMなしUTF-8の日本語文字列を誤読し、`verify-dll-assets.ps1` で構文エラー3件、`check-runtime-assets.ps1` で6件を出した。両ファイルにUTF-8 BOMを追加し、`Parser.ParseFile` で2件中2件エラー0を確認した。
+2. WindowsのCLI stdout/stderrとApplicationLogging JSONLは文字コードが異なる。`test-cli-process.py` がJSONLも端末の既定文字コードで読んで失敗した。JSONL読込だけUTF-8を明示し、最終行の終了マーカーと秘密文字列不在も確認するようにした。修正後の実プロセス13件は成功した。
+3. `verify-dll-assets.ps1` はnet8.0 DLLの属性読取で`System.Runtime`の解決に失敗し、TFM分類前に例外が出た。属性を読めないDLLを対象TFMとして受け入れない固定の診断へ変えた。正規22件の通過とnet8.0資産のTFM拒否を再確認した。
+
+### 未検証事項とIssue #24への判断
+
+CSV確定境界の直前・直後で取消と一時ファイル削除失敗を決定的に重ねる試験はDotnetAppBase側で未実施であり、公開例外を使った契約試験と上流内部試験の範囲にとどまる。CLIの124/130を実プロセスへ注入する試験、Windowsネットワーク共有・ハードリンク非対応領域・電源断、配布先クリーン端末での導入、公開再配布条件の確認も未実施。今回のローカルフィード復元を他端末での完全オフライン配布合格とは扱わない。
+
+Windows net48でのIssue #33の指定コマンドとCSV/CLIの基本契約は合格した。Issue #24への技術的な移行は可能だが、外部DLLの公開再配布条件と残る運用境界の採否は人の判断を要する。Issue #24のSQL Server Adapterには今回着手しない。PR #34は人の最終レビューまでDraftを維持する。
