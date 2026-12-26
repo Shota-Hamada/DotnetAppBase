@@ -108,3 +108,5 @@ T08/T09の124/130・無関係な取消=1・確定後通知は注入試験で検�
 追加はBootstrapのcsprojと設定・登録・例外・AssemblyInfo、CliのcsprojとProgram/引数/実行器/結果通知/AssemblyInfo、examplesの3ファイル、Cli/CliTests.cs、tools/test-cli-process.py、この報告書。更新はsln、テスト入口・csproj、参照検査の登録表。既存業務Core/Infrastructureの改修は0件。
 
 人によるレビュー対象は設定スキーマの必須上限4値、非対話の先行CLI、外部DLLの取得・採用条件、ログ終了順序、Windows必須試験、Linux補助競合不合格の扱い。Issue #23は通常の関連付けで提出し、完了/リリース可能とはしない。
+
+> Issue #33 では CSV 出力を OmniFileAccess の動的 API へ移行する。移行後の責務・例外契約・検証状況は [統合記録](issue-33-omnifileaccess-integration.md)を参照。ここに記す独自 CSV 実装とその試験実績は移行前の記録である。

@@ -64,7 +64,9 @@ internal static class Program
                     token => service.ExecuteAsync(new ExportQueryRequest(arguments.Database, arguments.Sql, arguments.Csv),
                         arguments.Verbose ? new StageProgress() : null, token),
                     result => ResultPresenter.WriteAsync(result, arguments, Console.Out),
-                    Console.Error, TimeSpan.FromSeconds(arguments.Timeout ?? settings.TimeoutSeconds), external.Token).ConfigureAwait(false);
+                    Console.Error, TimeSpan.FromSeconds(arguments.Timeout ?? settings.TimeoutSeconds), external.Token,
+                    ex => logger.LogWarning("CSV後始末異常 Stage={Stage} Code={Code} DestinationCommitted={DestinationCommitted}",
+                        ex.Stage, ex.Code, ex.DestinationCommitted)).ConfigureAwait(false);
                 logger.LogInformation("処理終了 ExitCode={ExitCode}", code);
             }
             finally { Console.CancelKeyPress -= handler; }

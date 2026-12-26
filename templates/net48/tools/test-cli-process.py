@@ -62,9 +62,11 @@ with tempfile.TemporaryDirectory(prefix="TemplateApp-cli-") as temp:
     expected = b"Id,Name\r\n1,Sample\r\n"
     assert (work / "output.csv").read_bytes() == expected
     log_files = list((app / "logs").glob("*.jsonl"))
-    assert log_files
-    records = [json.loads(line) for file in log_files for line in file.read_text().splitlines()]
-    assert any("処理終了" in record["message"] for record in records)
+    assert len(log_files) == 1
+    records = [json.loads(line) for file in log_files for line in file.read_text(encoding="utf-8").splitlines()]
+    # 終了時のFlushで最終マーカーがファイル末尾まで到達したことを確認する。
+    assert "処理終了" in records[-1]["message"]
+    assert "secret-fixture" not in json.dumps(records, ensure_ascii=False)
 
     result = run(base, 1)
     assert not result.stdout and (work / "output.csv").read_bytes() == expected

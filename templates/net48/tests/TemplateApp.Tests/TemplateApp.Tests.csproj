@@ -5,5 +5,7 @@
     <ProjectReference Include="../../src/TemplateApp.Infrastructure/TemplateApp.Infrastructure.csproj" />
     <ProjectReference Include="../../src/TemplateApp.Bootstrap/TemplateApp.Bootstrap.csproj" />
     <ProjectReference Include="../../src/TemplateApp.Cli/TemplateApp.Cli.csproj" />
+    <!-- 公開例外の変換だけを検証する。OmniFileAccess内部のテストAPIは参照しない。 -->
+    <Reference Include="OmniFileAccess"><HintPath>$(OmniFileAccessAssemblyPath)</HintPath><Private>true</Private></Reference>
   </ItemGroup>
 </Project>

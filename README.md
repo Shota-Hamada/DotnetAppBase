@@ -67,6 +67,7 @@ flowchart LR
 | 文書 | 内容 |
 | --- | --- |
 | [目的と設計思想](docs/vision.md) | 設計原則、変更範囲、運用・技術継承 |
+| [OmniFileAccess統合](docs/issue-33-omnifileaccess-integration.md) | net48 CSV Adapter、確定状態、DLL配布と検証状況 |
 | [基本アーキテクチャ](docs/architecture.md) | 5プロジェクトの責務、参照方向・実行時経路、DI境界、拡張方針 |
 | [テンプレート設計](docs/template-design.md) | net48/net10の独立構成、命名・生成方式、生成後の管理、生成テスト計画 |
 | [コンポーネント設計](docs/component-design.md) | Service/Port/Adapter、CLI/GUI公開契約、DI、進捗・取消・終了コード、SQL/CSV |

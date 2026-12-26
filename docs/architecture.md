@@ -45,7 +45,7 @@ CLI/GUIは単なる薄い起動口ではなく、それぞれのUI開発に必�
 
 ## 3. コンパイル時の依存関係
 
-矢印 A → B は A が B を直接プロジェクト参照することを表す。実行時呼び出しは含めない。
+内部プロジェクト間の矢印 A → B は直接の ProjectReference を表す。Infrastructure → OmniFileAccess は net48 DLL の明示参照を表す。実行時呼び出しは含めない。
 
 ```mermaid
 flowchart TD
@@ -56,6 +56,7 @@ flowchart TD
     Bootstrap --> Core
     Bootstrap --> Infrastructure["Infrastructure"]
     Infrastructure --> Core
+    Infrastructure --> Omni["OmniFileAccess net48 DLL"]
 ```
 
 ### 3.1 直接参照の許可表

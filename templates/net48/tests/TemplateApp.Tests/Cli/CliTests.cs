@@ -1,4 +1,6 @@
+using OmniFileAccess;
 using TemplateApp.Core;
+using TemplateApp.Infrastructure;
 using TemplateApp.Bootstrap;
 using TemplateApp.Cli;
 using Microsoft.Extensions.DependencyInjection;
@@ -121,6 +123,55 @@ internal static partial class Program
                 _ => throw new IOException("secret-fixture"), errors, TimeSpan.FromSeconds(1), default));
             Equal(true, errors.ToString().Contains("CSV確定済み"));
             Equal(false, errors.ToString().Contains("secret-fixture"));
+        }));
+        foreach (bool committedState in new[] { false, true })
+            Cases.Add(("T09 CSV後始末失敗 " + committedState, async () =>
+            {
+                using var errors = new StringWriter();
+                var cancellation = new OperationCanceledException("取消原因");
+                var cleanup = new IOException("削除原因");
+                var libraryError = new CsvFileCleanupException("temporary", committedState, cancellation, cleanup);
+                var failure = CsvFileExporter.TranslateCleanup(libraryError);
+                bool notified = false;
+                OperationFailedException? diagnosed = null;
+                Equal(1, await CommandExecution.RunAsync(_ => throw failure,
+                    _ => { notified = true; return Task.CompletedTask; },
+                    errors, TimeSpan.FromSeconds(1), default, ex => diagnosed = ex));
+                Equal(false, notified);
+                Equal(true, ReferenceEquals(failure, diagnosed));
+                Equal(true, errors.ToString().Contains(committedState ? "CSV確定済み・後始末異常" : "CSV未確定・後始末異常"));
+                Equal(false, errors.ToString().Contains("取消原因"));
+                Equal(true, ReferenceEquals(libraryError, failure.InnerException));
+                Equal(true, ReferenceEquals(cancellation, libraryError.OriginalException));
+                Equal(true, ReferenceEquals(cleanup, libraryError.CleanupException));
+            }));
+        Cases.Add(("T13 メタデータ同時出力", async () =>
+        {
+            using var files = new Files();
+            string output = Path.Combine(files.Directory, "result.json");
+            var args = CliArguments.Parse(new[] { "sql-export", "--db", "db", "--sql", files.Sql,
+                "--csv", files.Csv, "--output", output, "--format", "json" });
+            using var stdout = new StringWriter();
+            using var barrier = new Barrier(2);
+            async Task<Exception?> Attempt(string csvPath)
+            {
+                AwaitCompetition(barrier, TimeSpan.FromSeconds(10));
+                try
+                {
+                    await ResultPresenter.WriteAsync(new ExportQueryResult(csvPath, 1), args, stdout);
+                    return null;
+                }
+                catch (IOException ex) { return ex; }
+            }
+            var results = await Task.WhenAll(Task.Run(() => Attempt("first.csv")),
+                Task.Run(() => Attempt("second.csv")));
+            Equal(1, results.Count(error => error is null));
+            Equal(1, results.Count(error => error is IOException));
+            string saved = File.ReadAllText(output);
+            Equal(true, saved.Contains("first.csv") || saved.Contains("second.csv"));
+            Equal(false, saved.Contains("first.csv") && saved.Contains("second.csv"));
+            Equal("", stdout.ToString());
+            Equal(0, Directory.GetFiles(files.Directory, "*.tmp").Length);
         }));
         Cases.Add(("T13 メタデータ既存保持", async () =>
         {

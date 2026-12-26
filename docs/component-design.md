@@ -301,3 +301,7 @@ CSVへの最終移動を業務出力の確定点にする。確定前の取消�
 - OWASP: [CSV Injection](https://community.owasp.org/attacks/CSV_Injection)
 
 上記は公開資料の確認範囲であり、全ソース・DLLや対象版の実動作は未確認。
+
+## Issue #33 の実装上の補足
+
+net48 の CsvFileExporter は QueryResult の値を CellValue.Format で文字列化し、CSV の生成・非上書き確定・後始末を OmniFileAccess の動的 CSV API へ委譲する。確定状態と Core への例外変換、配布条件は [統合記録](issue-33-omnifileaccess-integration.md)を参照。上記の設計候補と実装済み範囲は区別する。
