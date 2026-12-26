@@ -2,7 +2,7 @@
 
 ## 責務と参照
 
-OmniFileAccess PR #35 のマージコミットは `83458bb4ec56b088040c23528c2a5fd70be2a3aa`。本変更の DotnetAppBase 基点は `9433ecb6a332e09bb90f80dff8557f030564caa7`。net48 の配布資産 `package/binaries/net48/OmniFileAccess/OmniFileAccess.dll` を利用する。DLL実体の SHA-256 と再配布許諾は、この作業環境では未確認であるため、リポジトリにバイナリを同梱しない。正式配布前に取得元コミット、DLLと依存DLLのハッシュ、各ライセンス本文を台帳へ記録する。
+OmniFileAccess PR #35 のマージコミットは `83458bb4ec56b088040c23528c2a5fd70be2a3aa`。PR #34の開発基点は `9433ecb6a332e09bb90f80dff8557f030564caa7`、今回のフォローアップ基点はPR #34マージ後の `918ca563b05c25f1c1d5deefb7f88ea2bc83f1e9`。net48 の配布資産 `package/binaries/net48/OmniFileAccess/OmniFileAccess.dll` を利用する。DLL本体と依存DLLのSHA-256は後掲のWindows実機検証で確認済み。公開再配布許諾は未確認のため、DLLはリポジトリに同梱しない。正式配布前に各ライセンス本文を確認する。
 
 ```mermaid
 flowchart LR
@@ -34,9 +34,9 @@ Windowsでの取得物台帳、事前検査、ビルド、全テスト、実プ�
 
 ## 検証と引継ぎ
 
-変更前のInfrastructure試験はヘッダー、特殊文字、1列の空セル、0行、既存ファイル、書込異常、取消、同一パス競合を対象としていた。変更後もバイト一致、非上書き、開始前取消、後からの取消時の完成CSV保持、Barrierによる同時書込開始、CLIの後始末異常分類を検査する。公開のCsvFileCleanupExceptionを組み立て、確定前後の例外変換と原因保持も検査する。確定境界そのものの決定的注入は上流OmniFileAccessの内部テストで実施済みだが、DotnetAppBase側では上流の内部テストAPIに依存せず、境界直前・直後の取消や実際の削除失敗を決定的には再現できない。これらを本統合の合格済みと扱わない。
+変更前のInfrastructure試験はヘッダー、特殊文字、1列の空セル、0行、既存ファイル、書込異常、取消、同一パス競合を対象としていた。変更後もバイト一致、非上書き、開始前取消、サービス完了後の取消時の完成CSV保持、Barrierによる同時書込開始、CLIの後始末異常分類を検査する。公開のCsvFileCleanupExceptionを組み立て、確定前後の例外変換と原因保持も検査する。確定境界そのものの決定的注入は上流OmniFileAccessの内部テストで実施済みだが、DotnetAppBase側では上流の内部テストAPIに依存せず、境界直前・直後の取消や実際の削除失敗を決定的には再現できない。これらを本統合の合格済みと扱わない。
 
-先行したCloud環境には.NET SDK、Windows net48実行環境、許可済みOmniFileAccess/ApplicationLogging DLLがなかった。今回のWindows実機調査と未実施項目は末尾の「Windows実機検証記録」に記す。テンプレートのglobal.jsonはSDK 10.0.405、rollForward=disableを要求する。実行後、テスト件数、stdout/stderr、ログ、実際にロードしたDLLのTFM・SHA-256、binding redirect、残存tmpを記録する。Issue #24にはCSVの業務契約と実DBからの型変換、#25には同じCore契約のGUI通知、#26にはnet10向け中立net8.0資産への参照切替と両版回帰を引き継ぐ。
+PR #34の先行Cloud環境には.NET SDK、Windows net48実行環境、許可済みOmniFileAccess/ApplicationLogging DLLがなかった。その時点の制約と後続のWindows実機結果を区別して末尾に記す。テンプレートのglobal.jsonはSDK 10.0.405、rollForward=disableを要求する。DLLの実行先ハッシュ・版・binding redirectは静的検査、CLIのCSV・ログ出力は実プロセス試験として記録する。静的検査だけで個々のDLLの実ロードを証明したとは扱わない。Issue #24にはCSVの業務契約と実DBからの型変換、#25には同じCore契約のGUI通知、#26にはnet10向け中立net8.0資産への参照切替と両版回帰を引き継ぐ。
 
 ## レビュー指摘に対する検証境界
 
@@ -48,7 +48,7 @@ OmniFileAccess側は確定直前・直後の取消、削除失敗、二重障害
 
 ## Windows net48 必須検証の実行手順
 
-先行したCloud環境では以下を実行できなかった。Windows 10/11またはWindows Server、.NET Framework 4.8、SDK 10.0.405、Windows PowerShell 5.1、Python 3を用意する。OmniFileAccess PR #35マージコミット `83458bb4ec56b088040c23528c2a5fd70be2a3aa` から許可された方法でnet48配布ディレクトリを取得する。ApplicationLoggingは利用許可済みのnet48配布物を取得する。配布物の出所、使用・再配布条件、依存DLLの出所を人が確認する。
+以下はPR #34の先行Cloud段階で作成した手順である。当時は実行できなかったが、後掲のWindows実機記録で実施状況を更新している。Windows 10/11またはWindows Server、.NET Framework 4.8、SDK 10.0.405、Windows PowerShell 5.1、Python 3を用意する。OmniFileAccess PR #35マージコミット `83458bb4ec56b088040c23528c2a5fd70be2a3aa` から許可された方法でnet48配布ディレクトリを取得する。ApplicationLoggingは利用許可済みのnet48配布物を取得する。配布物の出所、使用・再配布条件、依存DLLの出所を人が確認する。
 
 公開リポジトリにDLLを追加せず、検証端末内に次の台帳を作る。各 `sha256` には `Get-FileHash -Algorithm SHA256` の実測値を記入する。`dependencies` には両配布物の実行時DLLを全て列挙する。台帳と実ファイルを検証記録として保管する。
 
@@ -95,7 +95,7 @@ python .\tools\check-references.py dotnet
 .\tools\check-runtime-assets.ps1 -ManifestPath $manifest -CliExe .\src\TemplateApp.Cli\bin\Debug\net48\TemplateApp.Cli.exe
 ```
 
-失敗したコマンド以降は合格として記録しない。単体・結合テストの全件数と失敗件数、T06、メタデータ同時出力、CLIの0/1/2/124/130とstdout/stderr・ログの分離、完成CSVと既存ファイル、一時ファイル残存を記録する。`check-runtime-assets.ps1` はCLI実行先の実DLLハッシュを台帳と比較し、CLI・Bootstrap・OmniFileAccess・ApplicationLoggingが参照するDLLのアセンブリ版とbinding redirectを検査する。特にSystem.Text.Jsonとその依存DLLを確認する。実プロセス実行の成功だけで、別の端末や完全オフライン配置の成功を推定しない。
+失敗したコマンド以降は合格として記録しない。単体・結合テストの全件数と失敗件数、T06、メタデータ同時出力、CLIの0/1/2/124/130とstdout/stderr・ログの分離、完成CSVと既存ファイル、一時ファイル残存を記録する。`check-runtime-assets.ps1` はCLI実行先の実DLLハッシュを台帳と比較し、CLI・Bootstrap・Infrastructure・OmniFileAccess・ApplicationLoggingが参照する外部DLLのアセンブリ版とbinding redirectを静的に検査する。特にSystem.Text.Jsonとその依存DLLを確認する。個々のDLLの実ロードを証明する試験とは区別する。実プロセス実行の成功だけで、別の端末や完全オフライン配置の成功を推定しない。
 
 負例は隔離した台帳とDLLコピーで検査する。`OmniFileAccessAssemblyPath` の未指定・不存在はビルド失敗を確認する。実DLLをnet8.0資産に差し替え、台帳ハッシュをその実測値に更新した場合は事前検査のTFM拒否を確認する。旧APIのDLLを同様に指定した場合はAPI拒否を確認する。DLLの名前・ハッシュが台帳と違う場合の拒否も確認する。各負例は新しいPowerShellプロセスで実行し、元の台帳と配布物を変更しない。
 
@@ -196,4 +196,29 @@ CSVのUTF-8 BOMなし、CRLF、引用符・特殊文字、1列空セル、0行�
 
 CSV確定境界の直前・直後で取消と一時ファイル削除失敗を決定的に重ねる試験はDotnetAppBase側で未実施であり、公開例外を使った契約試験と上流内部試験の範囲にとどまる。CLIの124/130を実プロセスへ注入する試験、Windowsネットワーク共有・ハードリンク非対応領域・電源断、配布先クリーン端末での導入、公開再配布条件の確認も未実施。今回のローカルフィード復元を他端末での完全オフライン配布合格とは扱わない。
 
-Windows net48でのIssue #33の指定コマンドとCSV/CLIの基本契約は合格した。Issue #24への技術的な移行は可能だが、外部DLLの公開再配布条件と残る運用境界の採否は人の判断を要する。Issue #24のSQL Server Adapterには今回着手しない。PR #34は人の最終レビューまでDraftを維持する。
+Windows net48でのIssue #33の指定コマンドとCSV/CLIの基本契約は合格した。Issue #24への技術的な移行は可能だが、外部DLLの公開再配布条件と残る運用境界の採否は人の判断を要する。Issue #24のSQL Server Adapterにはこの時点で着手しなかった。PR #34はこの記録時点でDraftを維持し、その後mainへマージされた。
+
+## PR #34マージ後の最終レビュー対応（2026-12-26）
+
+直前の節はPR #34時点の記録であり、その後PR #34はmainへマージされた。以下はmain `918ca563b05c25f1c1d5deefb7f88ea2bc83f1e9` を基点にしたフォローアップの実績である。Windows検証対象ソース `fde656c9792b20bca0464bd9d166afe3bcc19917` とMacのコミットが一致することをGit bundleのSHA-256 `9d3d1de51cea27fe7dbb763b4118b6db436f23457e47fe2c34f1aca8e6ad6c87` とチェックアウトのHEADで確認した。SDK 10.0.405、Python 3.12.7、許可済みの上流DLL、隔離NuGetフィードは前節と同じものを再利用した。検証領域は別チェックアウトとし、既存資産を上書きしていない。
+
+| 指摘 | 修正と検証境界 |
+| --- | --- |
+| 取消試験 | `InfrastructureTests.cs` の名称を「サービス完了後の取消で完成CSV保持」に変更。サービス完了後の完成物保護を引き続き検査する。確定境界の決定的な取消・削除失敗注入はOmniFileAccess側の内部試験が担い、DotnetAppBase側には重複する注入機構を追加しない |
+| 実行時DLL | `check-runtime-assets.ps1` にInfrastructureの参照を追加。現在の5アセンブリが参照するnet48標準の `mscorlib`、`System`、`System.Core` だけを実行先DLL検査から除外し、他の参照DLLがなければ不合格にする。台帳SHA-256、実アセンブリ版、binding redirectの検査は維持 |
+| CLI取消・期限 | 終了コード124/130の単体試験は合格済み。Ctrl+C、実プロセスのタイムアウト、資源解放、CSV確定前後、終了コードとstdout/stderrは[Issue #23の残課題](issue-23-implementation.md)としてnet48版完成判定までに検証する。今回のPRで試験器や製品機能を増やさない |
+
+Windows PowerShell 5.1の独立プロセスから、前節に示した同じ `verify-dll-assets.ps1`、`dotnet restore TemplateApp.sln`、`dotnet build TemplateApp.sln --no-restore`、テストexe、`test-cli-process.py`、`check-references.py`、`check-runtime-assets.ps1` を実行した。SDK、Python、DLLパスは前節の隔離領域を指す。DLL負例はCLI出力先ディレクトリの隔離コピーを使い、原本と台帳を変更していない。
+
+| 対象 | 期待値 | 実測 | 判定 |
+| --- | --- | --- | --- |
+| DLL事前検査・復元・ビルド | 22件一致、5プロジェクト生成 | 22件合格、復元成功、ビルド警告0・エラー0 | 合格 |
+| 全単体・結合テスト | 74件全件成功 | 74件成功・失敗0を4回、累計296件成功。T06/T13も各回通過 | 合格 |
+| CLI実プロセス | 前回13件を維持 | 13件成功・失敗0。0/1/2、CSV保護、ログ最終行を確認 | 合格 |
+| 参照境界 | 4プロジェクトと負例 | 4プロジェクトと禁止参照負例が通過 | 合格 |
+| 実行時DLL静的検査 | ハッシュ・版・redirect・Infrastructure参照 | 44項目合格。前回42項目にInfrastructure→Core/OmniFileAccessの2参照を追加 | 合格 |
+| 実行時DLL負例 | 外部DLL不存在と版不一致を拒否 | `System.Text.Json.dll` を除いたコピーと、`TemplateApp.Core.dll` を版 `9.0.0.0` に差し替えたコピーをそれぞれ拒否 | 合格 |
+
+実行時DLLスクリプトの44件は**静的検査**の件数である。CLIの13件は別プロセスで業務経路を実行した実績だが、全ての依存DLLがその経路で実ロードされたことの証明ではない。前回の74件・13件という1回あたりの件数は維持した。実行時DLL静的検査だけがInfrastructureの2参照分増えた。テスト名称の修正は件数を変えていない。
+
+CLI実プロセスの124/130と資源解放、確定境界への決定的な注入、ネットワーク共有・クリーン端末の配布、外部DLLの公開再配布条件は引き続き未実施または未確認である。Issue #24へCSV契約と実DB型変換を引き継ぐ技術的な準備はできたが、net48版全体の完成判定と配布許可は別途人の判断を要する。Issue #24のSQL Server Adapterにはこのフォローアップでも着手していない。

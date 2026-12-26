@@ -13,9 +13,8 @@ if (-not (Test-Path -LiteralPath $config -PathType Leaf)) {
 }
 [xml]$xml = Get-Content -LiteralPath $config -Raw -Encoding UTF8
 $redirects = @{}
-$required = @('System.Text.Json', 'System.Text.Encodings.Web', 'Microsoft.Bcl.AsyncInterfaces',
-    'System.Memory', 'System.Buffers', 'System.Runtime.CompilerServices.Unsafe',
-    'System.Threading.Tasks.Extensions')
+# このテンプレートが参照するnet48標準アセンブリだけを実行先DLLの検査から除く。
+$framework = @('mscorlib', 'System', 'System.Core')
 foreach ($node in $xml.SelectNodes("//*[local-name()='dependentAssembly']")) {
     $identity = $node.SelectSingleNode("*[local-name()='assemblyIdentity']")
     $redirect = $node.SelectSingleNode("*[local-name()='bindingRedirect']")
@@ -34,22 +33,26 @@ foreach ($entry in $entries) {
     if ($actualHash -ne $entry.sha256) {
         throw "実行先の依存DLLが台帳と異なります: $name"
     }
-    Write-Output "PASS runtime $name SHA256=$actualHash"
+    Write-Output "PASS static runtime $name SHA256=$actualHash"
 }
 $assemblies = @(
     [Reflection.Assembly]::LoadFrom($cli),
     [Reflection.Assembly]::LoadFrom((Join-Path $output 'TemplateApp.Bootstrap.dll')),
+    [Reflection.Assembly]::LoadFrom((Join-Path $output 'TemplateApp.Infrastructure.dll')),
     [Reflection.Assembly]::LoadFrom((Join-Path $output 'OmniFileAccess.dll')),
     [Reflection.Assembly]::LoadFrom((Join-Path $output 'ApplicationLogging.dll'))
 )
 foreach ($assembly in $assemblies) {
     foreach ($reference in $assembly.GetReferencedAssemblies()) {
+        if ($framework -contains $reference.Name) { continue }
         $target = Join-Path $output ($reference.Name + '.dll')
         if (-not (Test-Path -LiteralPath $target -PathType Leaf)) {
-            if ($required -contains $reference.Name) { throw "実行先に必須依存DLLがありません: $($reference.Name)" }
-            continue
+            throw "実行先に必須依存DLLがありません: $($reference.Name)"
         }
         $loaded = [Reflection.AssemblyName]::GetAssemblyName($target)
+        if ($loaded.Name -ne $reference.Name) {
+            throw "$($assembly.GetName().Name) -> $($reference.Name) のアセンブリ名が一致しません。"
+        }
         if ($reference.Version -ne $loaded.Version) {
             $redirect = $redirects[$reference.Name]
             $range = if ($redirect) { $redirect.GetAttribute('oldVersion').Split('-') } else { @() }
@@ -59,9 +62,9 @@ foreach ($assembly in $assemblies) {
                 $reference.Version -lt $minimum -or $reference.Version -gt $maximum) {
                 throw "$($assembly.GetName().Name) -> $($reference.Name) の版競合に有効なbinding redirectがありません。"
             }
-            Write-Output "PASS redirect $($reference.Name) $($reference.Version) -> $($loaded.Version)"
+            Write-Output "PASS static redirect $($reference.Name) $($reference.Version) -> $($loaded.Version)"
         } else {
-            Write-Output "PASS exact $($assembly.GetName().Name) -> $($reference.Name) $($loaded.Version)"
+            Write-Output "PASS static exact $($assembly.GetName().Name) -> $($reference.Name) $($loaded.Version)"
         }
     }
 }

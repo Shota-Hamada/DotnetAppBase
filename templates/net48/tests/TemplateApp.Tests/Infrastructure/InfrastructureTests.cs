@@ -83,12 +83,13 @@ internal static partial class Program
             Equal(false, File.Exists(files.Csv));
             Equal(0, Directory.GetFiles(files.Directory, "*.tmp").Length);
         }));
-        Cases.Add(("T07 確定後取消でも完成CSV保持", async () =>
+        Cases.Add(("T07 サービス完了後の取消で完成CSV保持", async () =>
         {
             using var files = new Files();
             using var cancel = new CancellationTokenSource();
             var service = new ExportQueryService(new SqlFileSource(), new FakeQueryExecutor("db", Result()), new CsvFileExporter(), Limits);
             var result = await service.ExecuteAsync(files.Request(), null, cancel.Token);
+            // 確定境界での競合はOmniFileAccess側が注入試験で担う。ここでは完了後の完成物を守る。
             cancel.Cancel();
             Equal(true, File.Exists(result.CsvPath));
             Equal("A,B\r\n", File.ReadAllText(result.CsvPath));
